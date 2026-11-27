@@ -11,20 +11,24 @@ class Order extends Model
     use HasFactory;
 
     protected $fillable = [
-        'event_id',
-        'reference',
-        'order_number',
-        'total_amount',
-        'payment_method',
-        'payment_status',
-        'payment_proof',
-    ];
+    'event_id',
+    'reference',
+    'order_number',
+    'total_amount',
+    'group_buy_id',
+    'group_buy_name',
+    'group_buy_quantity',
+    'group_buy_discount',
+    'payment_method',
+    'payment_status',
+    'payment_proof',
+];
 
     /**
-     * Boot the model to auto-generate a reference code on creation
-     * and auto-generate ticket codes when an order is marked as paid.
+     * Boot the model to generate references and attendee ticket details
+     * when an order enters a paid-equivalent status.
      */
-    protected static function booted()
+    protected static function booted(): void
     {
         static::creating(function ($order) {
             if (empty($order->reference)) {
@@ -32,139 +36,200 @@ class Order extends Model
             }
         });
 
-        // Generate tickets and bibs once when payment status changes to a paid state.
         static::updated(function ($order) {
+            if (! $order->wasChanged('payment_status')) {
+                return;
+            }
+
             $paymentStatus = strtolower((string) $order->payment_status);
 
-            if (
-                $order->wasChanged('payment_status') &&
-                in_array($paymentStatus, ['paid', 'approved', 'completed'], true)
-            ) {
-                $order->load('attendees.ticketCategory.event');
+            if (! in_array($paymentStatus, ['paid', 'approved', 'completed'], true)) {
+                return;
+            }
 
-                foreach ($order->attendees as $attendee) {
-                    $category = $attendee->ticketCategory;
-                    $event = $category->event ?? null;
+            $order->load('attendees.ticketCategory.event');
 
-                    // A ticket code indicates that this attendee has already been processed.
-                    if (!$category || !empty($attendee->ticket_code) || !$event) {
-                        continue;
-                    }
+            foreach ($order->attendees as $attendee) {
+                $category = $attendee->ticketCategory;
+                $event = $category?->event;
 
-                    // Increment sold tickets only for an attendee not processed before.
-                    $category->increment('tickets_sold');
+                if (! $category || ! $event || ! empty($attendee->ticket_code)) {
+                    continue;
+                }
 
-                    // 1. Generate Bib Name if enabled.
-                    $generatedBib = $attendee->bib_name;
+                /*
+                 * This observer is the single intended place to increment
+                 * tickets_sold. Remove the other increments from the MMQR
+                 * callback and checkout controller in the next steps.
+                 */
+                $category->increment('tickets_sold');
 
-                    if (empty($generatedBib) && $event->enable_bib_number) {
-                        $nextNum = 1;
+                // 1. Generate the bib number if enabled.
+                $generatedBib = $attendee->bib_name;
 
-                        if ($event->share_bib_prefix) {
-                            $prefix = !empty($event->event_bib_prefix)
-                                ? $event->event_bib_prefix
-                                : 'BIB';
-                            $startNum = $event->event_bib_start_number ?? 1;
+                if (empty($generatedBib) && $event->enable_bib_number) {
+                    $nextNum = 1;
 
-                            $dbBibs = Attendee::whereHas('ticketCategory', function ($q) use ($event) {
-                                $q->where('event_id', $event->id);
-                            })
-                                ->whereNotNull('bib_name')
-                                ->pluck('bib_name')
-                                ->map(function ($bib) use ($prefix) {
-                                    $clean = str_replace(strtoupper($prefix) . '-', '', strtoupper($bib));
-                                    return is_numeric($clean) ? (int) $clean : null;
-                                })
-                                ->filter()
-                                ->toArray();
-
-                            sort($dbBibs);
-                            $nextNum = $startNum;
-
-                            foreach ($dbBibs as $num) {
-                                if ($num == $nextNum) {
-                                    $nextNum++;
-                                } elseif ($num > $nextNum) {
-                                    break;
-                                }
-                            }
-                        } else {
-                            $prefix = !empty($category->bib_prefix)
-                                ? $category->bib_prefix
-                                : 'BIB';
-                            $startNum = $category->bib_start_number ?? 1;
-
-                            $dbBibs = Attendee::where('ticket_category_id', $category->id)
-                                ->whereNotNull('bib_name')
-                                ->pluck('bib_name')
-                                ->map(function ($bib) use ($prefix) {
-                                    $clean = str_replace(strtoupper($prefix) . '-', '', strtoupper($bib));
-                                    return is_numeric($clean) ? (int) $clean : null;
-                                })
-                                ->filter()
-                                ->toArray();
-
-                            sort($dbBibs);
-                            $nextNum = $startNum;
-
-                            foreach ($dbBibs as $num) {
-                                if ($num == $nextNum) {
-                                    $nextNum++;
-                                } elseif ($num > $nextNum) {
-                                    break;
-                                }
-                            }
-                        }
-
-                        $generatedBib = strtoupper($prefix) . '-' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
-                    }
-
-                    // 2. Generate Ticket Code using gap-filling logic.
-                    $ticketCode = $attendee->ticket_code;
-
-                    if (empty($ticketCode)) {
-                        $ticketPrefix = !empty($event->event_bib_prefix)
+                    if ($event->share_bib_prefix) {
+                        $prefix = ! empty($event->event_bib_prefix)
                             ? $event->event_bib_prefix
-                            : 'BGR26';
+                            : 'BIB';
 
-                        $dbRegs = Attendee::whereHas('ticketCategory', function ($q) use ($event) {
-                            $q->where('event_id', $event->id);
+                        $startNum = $event->event_bib_start_number ?? 1;
+
+                        $dbBibs = Attendee::whereHas('ticketCategory', function ($query) use ($event) {
+                            $query->where('event_id', $event->id);
                         })
-                            ->whereNotNull('ticket_code')
-                            ->pluck('ticket_code')
-                            ->map(function ($code) use ($ticketPrefix) {
-                                $clean = str_replace(strtoupper($ticketPrefix), '', strtoupper($code));
+                            ->whereNotNull('bib_name')
+                            ->pluck('bib_name')
+                            ->map(function ($bib) use ($prefix) {
+                                $clean = str_replace(
+                                    strtoupper($prefix) . '-',
+                                    '',
+                                    strtoupper($bib)
+                                );
+
                                 return is_numeric($clean) ? (int) $clean : null;
                             })
                             ->filter()
                             ->toArray();
 
-                        sort($dbRegs);
-                        $nextRegNum = 1;
+                        sort($dbBibs);
 
-                        foreach ($dbRegs as $num) {
-                            if ($num == $nextRegNum) {
-                                $nextRegNum++;
-                            } elseif ($num > $nextRegNum) {
+                        $nextNum = $startNum;
+
+                        foreach ($dbBibs as $num) {
+                            if ($num == $nextNum) {
+                                $nextNum++;
+                            } elseif ($num > $nextNum) {
                                 break;
                             }
                         }
+                    } else {
+                        $prefix = ! empty($category->bib_prefix)
+                            ? $category->bib_prefix
+                            : 'BIB';
 
-                        $ticketCode = strtoupper($ticketPrefix) . str_pad($nextRegNum, 4, '0', STR_PAD_LEFT);
+                        $startNum = $category->bib_start_number ?? 1;
+
+                        $dbBibs = Attendee::where('ticket_category_id', $category->id)
+                            ->whereNotNull('bib_name')
+                            ->pluck('bib_name')
+                            ->map(function ($bib) use ($prefix) {
+                                $clean = str_replace(
+                                    strtoupper($prefix) . '-',
+                                    '',
+                                    strtoupper($bib)
+                                );
+
+                                return is_numeric($clean) ? (int) $clean : null;
+                            })
+                            ->filter()
+                            ->toArray();
+
+                        sort($dbBibs);
+
+                        $nextNum = $startNum;
+
+                        foreach ($dbBibs as $num) {
+                            if ($num == $nextNum) {
+                                $nextNum++;
+                            } elseif ($num > $nextNum) {
+                                break;
+                            }
+                        }
                     }
 
-                    // Save the generated codes directly.
-                    $attendee->update([
-                        'bib_name' => $generatedBib,
-                        'ticket_code' => $ticketCode,
-                    ]);
+                    $generatedBib = strtoupper($prefix)
+                        . '-'
+                        . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+                }
 
-                    // Increment promo code usage if applicable.
-                    if (!empty($attendee->promo_code_id)) {
-                        $promo = PromoCode::find($attendee->promo_code_id);
-                        if ($promo) {
-                            $promo->increment('uses_count');
+                // 2. Generate the ticket code using the selected BIB prefix mode.
+                // Keep the existing ticket-code format (PREFIX0001, without a hyphen).
+                $ticketCode = $attendee->ticket_code;
+
+                if (empty($ticketCode)) {
+                    if ($event->share_bib_prefix) {
+                        $ticketPrefix = ! empty($event->event_bib_prefix)
+                            ? strtoupper($event->event_bib_prefix)
+                            : 'BGR26';
+
+                        $startRegNum = (int) ($event->event_bib_start_number ?? 1);
+
+                        // Shared mode: find used numbers across every category in this event.
+                        $dbRegs = Attendee::whereHas('ticketCategory', function ($query) use ($event) {
+                            $query->where('event_id', $event->id);
+                        })
+                            ->whereNotNull('ticket_code')
+                            ->pluck('ticket_code')
+                            ->map(function ($code) use ($ticketPrefix) {
+                                $code = strtoupper((string) $code);
+
+                                if (! str_starts_with($code, $ticketPrefix)) {
+                                    return null;
+                                }
+
+                                $clean = substr($code, strlen($ticketPrefix));
+
+                                return is_numeric($clean) ? (int) $clean : null;
+                            })
+                            ->filter(fn ($num) => $num !== null)
+                            ->toArray();
+                    } else {
+                        $ticketPrefix = ! empty($category->bib_prefix)
+                            ? strtoupper($category->bib_prefix)
+                            : 'BGR26';
+
+                        $startRegNum = (int) ($category->bib_start_number ?? 1);
+
+                        // Separate mode: find used numbers only within this ticket category.
+                        $dbRegs = Attendee::where('ticket_category_id', $category->id)
+                            ->whereNotNull('ticket_code')
+                            ->pluck('ticket_code')
+                            ->map(function ($code) use ($ticketPrefix) {
+                                $code = strtoupper((string) $code);
+
+                                if (! str_starts_with($code, $ticketPrefix)) {
+                                    return null;
+                                }
+
+                                $clean = substr($code, strlen($ticketPrefix));
+
+                                return is_numeric($clean) ? (int) $clean : null;
+                            })
+                            ->filter(fn ($num) => $num !== null)
+                            ->toArray();
+                    }
+
+                    sort($dbRegs);
+
+                    $nextRegNum = $startRegNum;
+
+                    foreach ($dbRegs as $num) {
+                        if ($num == $nextRegNum) {
+                            $nextRegNum++;
+                        } elseif ($num > $nextRegNum) {
+                            break;
                         }
+                    }
+
+                    $ticketCode = $ticketPrefix
+                        . str_pad($nextRegNum, 4, '0', STR_PAD_LEFT);
+                }
+
+                // Save the generated codes.
+                $attendee->update([
+                    'bib_name' => $generatedBib,
+                    'ticket_code' => $ticketCode,
+                ]);
+
+                // Increment promo usage if applicable.
+                if (! empty($attendee->promo_code_id)) {
+                    $promo = PromoCode::find($attendee->promo_code_id);
+
+                    if ($promo) {
+                        $promo->increment('uses_count');
                     }
                 }
             }
@@ -172,7 +237,7 @@ class Order extends Model
     }
 
     /**
-     * Get the route key for the model (replaces ID with reference in URLs).
+     * Use the reference instead of the ID in URLs.
      */
     public function getRouteKeyName(): string
     {
@@ -194,4 +259,15 @@ class Order extends Model
     {
         return $this->hasMany(Attendee::class);
     }
+
+    public function groupBuy()
+{
+    return $this->belongsTo(EventGroupBuy::class, 'group_buy_id');
 }
+
+public function isGroupBuy(): bool
+{
+    return ! is_null($this->group_buy_quantity);
+}
+}
+

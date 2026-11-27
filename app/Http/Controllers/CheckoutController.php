@@ -7,6 +7,8 @@ use App\Models\Attendee;
 use App\Models\User;
 use App\Models\PromoCode;
 use App\Models\TicketCategory;
+use App\Models\Event; // GROUP BUY: added
+use App\Models\EventGroupBuy; // GROUP BUY: added
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use App\Jobs\SendTicketEmailJob;
@@ -21,6 +23,7 @@ class CheckoutController extends Controller
     {
         $request->validate([
             'event_id'                         => 'required|exists:events,id',
+            'group_buy_id'                     => 'nullable|integer', // GROUP BUY: added
             'attendees'                        => 'required|array|min:1',
             'attendees.*.ticket_category_id'   => 'required|exists:ticket_categories,id',
             'attendees.*.promo_code_id'        => 'nullable|exists:promo_codes,id',
@@ -46,12 +49,38 @@ class CheckoutController extends Controller
             'attendees.*.experience'           => 'nullable|string',
         ]);
 
+        /*
+         * GROUP BUY: if the customer chose a deal, load it from the database
+         * and check the whole order against it. The browser is never trusted
+         * for the deal's size, rules or discount.
+         */
+        $groupBuy = null;
+
+        if ($request->filled('group_buy_id')) {
+            $groupBuy = EventGroupBuy::where('id', $request->group_buy_id)
+                ->where('event_id', $request->event_id)
+                ->where('is_active', true)
+                ->first();
+
+            $groupBuyError = $groupBuy
+                ? $this->validateGroupBuy($groupBuy, $request)
+                : 'This group buy deal is no longer available. Please choose your tickets again.';
+
+            if ($groupBuyError) {
+                $event = Event::findOrFail($request->event_id);
+
+                return redirect()
+                    ->route('events.show', $event)
+                    ->withErrors(['group_buy' => $groupBuyError]);
+            }
+        }
+
         $totalAmount = 0;
 
         // 1. Calculate final discounted amount for order
         foreach ($request->attendees as $attendeeData) {
             $category = TicketCategory::findOrFail($attendeeData['ticket_category_id']);
-            
+
             $itemPrice = (strtolower($attendeeData['nationality']) === 'foreigner' && $category->foreign_price)
                 ? (float) $category->foreign_price
                 : (float) $category->local_price;
@@ -78,6 +107,14 @@ class CheckoutController extends Controller
             $totalAmount += max(0, $itemPrice);
         }
 
+        // GROUP BUY: take the fixed deal discount off the group total.
+        $groupBuyDiscount = null;
+
+        if ($groupBuy) {
+            $groupBuyDiscount = round(min((float) $groupBuy->discount_amount, $totalAmount), 2);
+            $totalAmount = max(0, $totalAmount - $groupBuyDiscount);
+        }
+
         // Round to 2 decimal places to ensure floating point accuracy for CB Bank payload
         $totalAmount = round($totalAmount, 2);
 
@@ -85,6 +122,14 @@ class CheckoutController extends Controller
             'event_id'       => $request->event_id,
             'order_number'   => 'ORD-' . strtoupper(Str::random(8)),
             'total_amount'   => $totalAmount,
+
+            // GROUP BUY: snapshot of the deal, so the record stays correct
+            // even if the deal is edited or deleted later. All null for normal orders.
+            'group_buy_id'       => $groupBuy?->id,
+            'group_buy_name'     => $groupBuy?->name,
+            'group_buy_quantity' => $groupBuy?->quantity,
+            'group_buy_discount' => $groupBuyDiscount,
+
             'payment_method' => 'MMQR',
             'payment_status' => 'pending',
         ]);
@@ -134,6 +179,55 @@ class CheckoutController extends Controller
         return redirect()->route('checkout.payment', $order);
     }
 
+    /**
+     * GROUP BUY: checks an order against a deal.
+     * Returns an error message, or null when the order is valid.
+     */
+    protected function validateGroupBuy(EventGroupBuy $groupBuy, Request $request): ?string
+    {
+        $attendees = collect($request->input('attendees', []));
+
+        // The group must be exactly the size of the deal.
+        if ($attendees->count() !== (int) $groupBuy->quantity) {
+            return "This group buy needs exactly {$groupBuy->quantity} tickets.";
+        }
+
+        // Promo codes can't be mixed with a group buy.
+        if ($attendees->contains(fn ($attendee) => ! empty($attendee['promo_code_id']))) {
+            return 'Promo codes cannot be used together with a group buy.';
+        }
+
+        $categoryIds = $attendees
+            ->pluck('ticket_category_id')
+            ->map(fn ($id) => (int) $id);
+
+        $uniqueIds = $categoryIds->unique()->values();
+
+        // Every ticket must belong to the event that owns the deal.
+        $validCount = TicketCategory::where('event_id', $groupBuy->event_id)
+            ->whereIn('id', $uniqueIds)
+            ->count();
+
+        if ($validCount !== $uniqueIds->count()) {
+            return 'One of the selected tickets does not belong to this event.';
+        }
+
+        if ($groupBuy->ticket_scope === 'same_category') {
+            if ($uniqueIds->count() !== 1) {
+                return 'This group buy needs every ticket to be the same type.';
+            }
+        } else {
+            $allowedIds = collect($groupBuy->allowed_ticket_category_ids ?? [])
+                ->map(fn ($id) => (int) $id);
+
+            if ($categoryIds->contains(fn ($id) => ! $allowedIds->contains($id))) {
+                return 'One of the selected tickets is not allowed in this group buy.';
+            }
+        }
+
+        return null;
+    }
+
     protected function generateMmqrCode($orderNumber, $amount)
     {
         $env = config('mmqr.environment', 'uat');
@@ -147,10 +241,10 @@ class CheckoutController extends Controller
 
             if (!$tokenResponse->successful() || empty($tokenResponse['token'])) {
                 Log::error('MMQR Auth Token Failed', ['response' => $tokenResponse->json()]);
-                
+
                 try {
                     Mail::raw("MMQR Auth Token Failed for Order: {$orderNumber}. Response: " . json_encode($tokenResponse->json()), function ($message) {
-                        $message->to('swezonticketing@gmail.com')
+                        $message->to('eventplusticketing@gmail.com')
                                 ->subject('❌ Payment Token Error - Order ' . $orderNumber);
                     });
                 } catch (\Exception $mailEx) {
@@ -182,10 +276,10 @@ class CheckoutController extends Controller
             }
 
             Log::error('MMQR Dynamic QR Generation Failed', ['response' => $qrResponse->json()]);
-            
+
             try {
                 Mail::raw("MMQR QR Generation Failed for Order: {$orderNumber}. Response: " . json_encode($qrResponse->json()), function ($message) {
-                    $message->to('swezonticketing@gmail.com')
+                    $message->to('eventplusticketing@gmail.com')
                             ->subject('❌ QR Generation Error - Order ' . $orderNumber);
                 });
             } catch (\Exception $mailEx) {
@@ -195,10 +289,10 @@ class CheckoutController extends Controller
             return null;
         } catch (Exception $e) {
             Log::error('MMQR Exception Encountered', ['error' => $e->getMessage()]);
-            
+
             try {
                 Mail::raw("MMQR Exception Encountered for Order: {$orderNumber}. Error: " . $e->getMessage(), function ($message) {
-                    $message->to('swezonticketing@gmail.com')
+                    $message->to('eventplusticketing@gmail.com')
                             ->subject('❌ Payment Gateway Exception - Order ' . $orderNumber);
                 });
             } catch (\Exception $mailEx) {
@@ -219,7 +313,7 @@ class CheckoutController extends Controller
             try {
                 $orderInfoText = "Order Number: {$order->order_number}\nTotal Amount: {$order->total_amount}\nStatus: Expired (Pending > 3 mins)";
                 Mail::raw("Payment session expired for order:\n\n{$orderInfoText}", function ($message) use ($order) {
-                    $message->to('swezonticketing@gmail.com')
+                    $message->to('eventplusticketing@gmail.com')
                             ->subject('⚠️ Payment Session Expired - Order ' . $order->order_number);
                 });
             } catch (\Exception $mailEx) {
@@ -238,58 +332,52 @@ class CheckoutController extends Controller
         return view('checkout.payment', compact('order', 'mmqrData'));
     }
 
-    
-public function completePayment(Request $request, Order $order)
-{
-    // Prevent duplicate ticket emails and admin notifications if payment
-    // has already been completed by the MMQR callback.
-    if (in_array(strtolower((string) $order->payment_status), ['paid', 'approved', 'completed'], true)) {
+    public function completePayment(Request $request, Order $order)
+    {
+        // Do not process an order more than once.
+        $currentStatus = strtolower((string) $order->payment_status);
+
+        if (in_array($currentStatus, ['paid', 'approved', 'completed'], true)) {
+            return redirect()->route('checkout.success', $order);
+        }
+
+        // The Order model observer handles ticket codes, bib numbers,
+        // tickets_sold, and promo-code usage when payment becomes paid.
+        $order->update(['payment_status' => 'paid']);
+
+        $order->load('attendees');
+
+        $attendeeSummary = [];
+
+        foreach ($order->attendees as $attendee) {
+            SendTicketEmailJob::dispatch($attendee);
+
+            $attendeeSummary[] = "Name: {$attendee->full_name} | Email: {$attendee->email} | Ticket Code: {$attendee->ticket_code}";
+        }
+
+        // Keep the existing admin payment summary email.
+        try {
+            $successBody = "SUCCESSFUL PAYMENT CONFIRMATION\n\n"
+                . "Order Number: {$order->order_number}\n"
+                . "Total Amount: {$order->total_amount}\n\n"
+                . "Attendees:\n"
+                . implode("\n", $attendeeSummary);
+
+            Mail::raw($successBody, function ($message) use ($order) {
+                $message->to('swezonticketing@gmail.com')
+                    ->subject('✅ SUCCESS: Payment Completed - Order ' . $order->order_number);
+            });
+        } catch (\Exception $e) {
+            Log::error('Failed to send admin success summary email: ' . $e->getMessage());
+        }
+
         return redirect()->route('checkout.success', $order);
     }
-
-    // The Order model observer handles ticket codes, bib numbers,
-    // tickets_sold, and promo-code usage when payment becomes paid.
-    $order->update([
-        'payment_status' => 'paid',
-    ]);
-
-    // Reload attendees so we use the codes generated by the observer.
-    $order->refresh()->load('attendees.ticketCategory.event');
-
-    $attendeeSummary = [];
-
-    foreach ($order->attendees as $attendee) {
-        // Do not increment tickets_sold, generate codes, or update promo
-        // usage here. Those responsibilities belong to the Order observer.
-
-        SendTicketEmailJob::dispatch($attendee);
-
-        $attendeeSummary[] = "Name: {$attendee->full_name} | Email: {$attendee->email} | Ticket Code: {$attendee->ticket_code}";
-    }
-
-    // Keep Swezon's admin payment confirmation email.
-    try {
-        $successBody = "SUCCESSFUL PAYMENT CONFIRMATION\n\n"
-            . "Order Number: {$order->order_number}\n"
-            . "Total Amount: {$order->total_amount}\n\n"
-            . "Attendees:\n"
-            . implode("\n", $attendeeSummary);
-
-        Mail::raw($successBody, function ($message) use ($order) {
-            $message->to('swezonticketing@gmail.com')
-                ->subject('✅ SUCCESS: Payment Completed - Order ' . $order->order_number);
-        });
-    } catch (\Exception $e) {
-        Log::error('Failed to send admin success summary email: ' . $e->getMessage());
-    }
-
-    return redirect()->route('checkout.success', $order);
-}
-
 
     public function success(Order $order)
     {
         $order->load('attendees');
+
         return view('checkout.success', compact('order'));
     }
 }

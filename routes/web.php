@@ -110,6 +110,16 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:admin', 'restrict.even
     Route::post('/events/{event:slug}/promo-codes', [AdminEventController::class, 'storePromoCode'])->name('events.promo_codes.store');
     Route::delete('/promo-codes/{id}', [AdminEventController::class, 'destroyPromoCode'])->name('promo_codes.destroy');
 
+    Route::get(
+    '/events/{event}/ticket-design',
+    [\App\Http\Controllers\AdminEventController::class, 'ticketDesign']
+)->name('events.ticket-design');
+
+Route::post(
+    '/events/{event}/ticket-design',
+    [\App\Http\Controllers\AdminEventController::class, 'saveTicketDesign']
+)->name('events.ticket-design.save');
+
     // Attendee Routes
     Route::get('/events/{event:slug}/attendees', [AdminEventController::class, 'attendees'])->name('events.attendees');
     Route::get('/attendees/{id}/download-ticket', [AdminEventController::class, 'downloadAttendeeTicket'])->name('attendees.download_ticket');
@@ -135,6 +145,7 @@ Route::get('/test-email', function () {
 });
 
 Route::get('/akjbdakbd/status/{token}', [TicketVerificationController::class, 'show'])->name('ticket.verify');
+Route::get('/akjbdakbd/status/{token}/download', [TicketVerificationController::class, 'downloadPdf'])->name('ticket.download_pdf');
 
 Route::get('/preview-ticket-email', function () {
     $attendee = App\Models\Attendee::with('ticketCategory.event')->first();

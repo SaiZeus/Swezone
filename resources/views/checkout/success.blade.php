@@ -2,1101 +2,767 @@
 
 @section('title', 'Payment Confirmed - Order ' . $order->order_number)
 
+@push('styles')
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+@endpush
+
 @section('content')
 
-<style>
-    /* =========================================================
-       SWEZON E-RECEIPT
-       Purple Celebration Theme
-       ========================================================= */
-
-    .swezon-receipt-section {
-        position: relative;
-        min-height: 100vh;
-        overflow: hidden;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 55px 15px;
-        background:
-            radial-gradient(circle at 10% 10%, rgba(168, 85, 247, 0.35), transparent 25%),
-            radial-gradient(circle at 90% 15%, rgba(192, 132, 252, 0.30), transparent 25%),
-            radial-gradient(circle at 50% 100%, rgba(124, 58, 237, 0.25), transparent 35%),
-            linear-gradient(145deg, #f5f3ff 0%, #ede9fe 45%, #e9d5ff 100%);
-    }
-
-    /* Background glow */
-    .swezon-receipt-section::before {
-        content: "";
-        position: absolute;
-        width: 500px;
-        height: 500px;
-        top: -250px;
-        left: -200px;
-        border-radius: 50%;
-        background: rgba(139, 92, 246, 0.18);
-        filter: blur(60px);
-        pointer-events: none;
-    }
-
-    .swezon-receipt-section::after {
-        content: "";
-        position: absolute;
-        width: 450px;
-        height: 450px;
-        right: -200px;
-        bottom: -200px;
-        border-radius: 50%;
-        background: rgba(192, 132, 252, 0.20);
-        filter: blur(60px);
-        pointer-events: none;
-    }
-
-    /* =========================================================
-       CONFETTI
-       ========================================================= */
-
-    .receipt-confetti {
-        position: absolute;
-        inset: 0;
-        overflow: hidden;
-        pointer-events: none;
-    }
-
-    .receipt-confetti span {
-        position: absolute;
-        top: -30px;
-        width: 9px;
-        height: 18px;
-        border-radius: 3px;
-        opacity: .75;
-        animation: receiptConfettiFall 8s linear infinite;
-    }
-
-    .receipt-confetti span:nth-child(1) {
-        left: 8%;
-        background: #7c3aed;
-        transform: rotate(20deg);
-        animation-delay: .2s;
-    }
-
-    .receipt-confetti span:nth-child(2) {
-        left: 19%;
-        background: #c084fc;
-        transform: rotate(-25deg);
-        animation-delay: 2s;
-    }
-
-    .receipt-confetti span:nth-child(3) {
-        left: 32%;
-        background: #f59e0b;
-        transform: rotate(15deg);
-        animation-delay: 4s;
-    }
-
-    .receipt-confetti span:nth-child(4) {
-        left: 48%;
-        background: #a855f7;
-        transform: rotate(-15deg);
-        animation-delay: 1s;
-    }
-
-    .receipt-confetti span:nth-child(5) {
-        left: 64%;
-        background: #8b5cf6;
-        transform: rotate(30deg);
-        animation-delay: 3s;
-    }
-
-    .receipt-confetti span:nth-child(6) {
-        left: 77%;
-        background: #fbbf24;
-        transform: rotate(-20deg);
-        animation-delay: 5s;
-    }
-
-    .receipt-confetti span:nth-child(7) {
-        left: 90%;
-        background: #c084fc;
-        transform: rotate(25deg);
-        animation-delay: 2.5s;
-    }
-
-    @keyframes receiptConfettiFall {
-        0% {
-            transform: translateY(-50px) rotate(0deg);
-        }
-
-        100% {
-            transform: translateY(110vh) rotate(720deg);
-        }
-    }
-
-    /* =========================================================
-       RECEIPT CARD
-       ========================================================= */
-
-    .swezon-receipt {
-        position: relative;
-        width: 100%;
-        max-width: 780px;
-        background: rgba(255, 255, 255, .96);
-        border: 1px solid rgba(196, 181, 253, .65);
-        border-radius: 18px;
-        box-shadow:
-            0 30px 80px rgba(76, 29, 149, .18),
-            0 10px 30px rgba(124, 58, 237, .10);
-        overflow: hidden;
-        z-index: 5;
-    }
-
-    /* =========================================================
-       HEADER
-       ========================================================= */
-
-    .receipt-header {
-        min-height: 120px;
-        padding: 25px 30px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 20px;
-        background: linear-gradient(
-            135deg,
-            #ffffff 0%,
-            #faf5ff 100%
-        );
-        border-bottom: 1px solid #ede9fe;
-    }
-
-    .receipt-logo {
-        display: block;
-        width: auto;
-        height: 75px;
-        max-width: 260px;
-        object-fit: contain;
-        object-position: left center;
-    }
-
-    .receipt-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 9px;
-        padding: 10px 17px;
-        border-radius: 999px;
-        background: #f3e8ff;
-        border: 1px solid #e9d5ff;
-        color: #6d28d9;
-        font-size: 15px;
-        font-weight: 800;
-        white-space: nowrap;
-    }
-
-    .receipt-title i {
-        font-size: 15px;
-    }
-
-    /* =========================================================
-       MAIN SUCCESS AREA
-       ========================================================= */
-
-    .receipt-main {
-        padding: 42px 55px 40px;
-        text-align: center;
-    }
-
-    .success-icon {
-        position: relative;
-        width: 72px;
-        height: 72px;
-        margin: 0 auto 20px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #a855f7, #6d28d9);
-        color: #fff;
-        font-size: 30px;
-        box-shadow:
-            0 10px 30px rgba(124, 58, 237, .28),
-            0 0 0 8px rgba(233, 213, 255, .65);
-        animation: successPulse 2.5s ease-in-out infinite;
-    }
-
-    @keyframes successPulse {
-        0%, 100% {
-            transform: scale(1);
-        }
-
-        50% {
-            transform: scale(1.05);
-        }
-    }
-
-    .success-icon::before {
-        content: "✦";
-        position: absolute;
-        top: -19px;
-        right: -25px;
-        color: #f59e0b;
-        font-size: 21px;
-        animation: sparkle 1.8s ease-in-out infinite;
-    }
-
-    .success-icon::after {
-        content: "✦";
-        position: absolute;
-        bottom: -15px;
-        left: -25px;
-        color: #c084fc;
-        font-size: 18px;
-        animation: sparkle 1.8s ease-in-out infinite .5s;
-    }
-
-    @keyframes sparkle {
-        0%, 100% {
-            opacity: .35;
-            transform: scale(.7) rotate(0deg);
-        }
-
-        50% {
-            opacity: 1;
-            transform: scale(1.3) rotate(45deg);
-        }
-    }
-
-    .congratulations-title {
-        margin: 0 0 10px;
-        color: #581c87;
-        font-size: clamp(2rem, 5vw, 3rem);
-        line-height: 1.1;
-        font-weight: 850;
-        letter-spacing: -.04em;
-    }
-
-    .success-message {
-        margin: 0 auto 30px;
-        color: #7e22ce;
-        font-size: 1rem;
-        font-weight: 600;
-        line-height: 1.6;
-    }
-
-    /* =========================================================
-       AMOUNT
-       ========================================================= */
-
-    .amount-box {
-        margin: 0 auto 30px;
-        padding: 24px 20px 22px;
-        border-radius: 16px;
-        background:
-            linear-gradient(
-                135deg,
-                #faf5ff 0%,
-                #f3e8ff 100%
-            );
-        border: 1px solid #e9d5ff;
-    }
-
-    .amount-label {
-        margin-bottom: 5px;
-        color: #8b5cf6;
-        font-size: .82rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .12em;
-    }
-
-    .amount-value {
-        color: #5b21b6;
-        font-size: clamp(2rem, 5vw, 2.8rem);
-        line-height: 1.15;
-        font-weight: 850;
-        letter-spacing: -.035em;
-    }
-
-    .amount-currency {
-        font-size: 1rem;
-        font-weight: 700;
-        color: #7c3aed;
-        margin-left: 4px;
-    }
-
-    /* =========================================================
-       DETAILS
-       ========================================================= */
-
-    .receipt-details {
-        margin: 0 auto;
-        border: 1px solid #e9d5ff;
-        border-radius: 14px;
-        overflow: hidden;
-        background: #ffffff;
-        text-align: left;
-    }
-
-    .receipt-detail-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 25px;
-        min-height: 62px;
-        padding: 12px 20px;
-        border-bottom: 1px solid #f1e8ff;
-    }
-
-    .receipt-detail-row:last-child {
-        border-bottom: none;
-    }
-
-    .receipt-detail-label {
-        color: #8b5cf6;
-        font-size: .9rem;
-        font-weight: 600;
-    }
-
-    .receipt-detail-value {
-        color: #3b0764;
-        font-size: .95rem;
-        font-weight: 750;
-        text-align: right;
-    }
-
-    .order-number {
-        color: #6d28d9;
-        background: #f5f3ff;
-        border-radius: 6px;
-        padding: 5px 9px;
-    }
-
-    .attendee-count {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        color: #6d28d9;
-    }
-
-    .attendee-count i {
-        font-size: 13px;
-    }
-
-    /* =========================================================
-       RECEIPT CUT LINE
-       ========================================================= */
-
-    .receipt-cut-line {
-        position: relative;
-        height: 26px;
-        border-top: 2px dashed #c4b5fd;
-        margin: 0 28px;
-    }
-
-    .receipt-cut-line::before,
-    .receipt-cut-line::after {
-        content: "";
-        position: absolute;
-        top: -14px;
-        width: 27px;
-        height: 27px;
-        background: #ede9fe;
-        border-radius: 50%;
-    }
-
-    .receipt-cut-line::before {
-        left: -42px;
-    }
-
-    .receipt-cut-line::after {
-        right: -42px;
-    }
-
-    /* =========================================================
-       FOOTER
-       ========================================================= */
-
-    .receipt-footer {
-        position: relative;
-        padding: 25px 35px 32px;
-        text-align: center;
-        background:
-            linear-gradient(
-                180deg,
-                #ffffff 0%,
-                #faf5ff 100%
-            );
-    }
-
-    .thank-you {
-        margin: 0 0 7px;
-        color: #581c87;
-        font-size: 1.25rem;
-        font-weight: 800;
-    }
-
-    .thank-you-subtitle {
-        margin: 0 0 24px;
-        color: #8b5cf6;
-        font-size: .88rem;
-        font-weight: 600;
-    }
-
-    .receipt-actions {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 14px;
-        flex-wrap: wrap;
-    }
-
-    /* =========================================================
-       BUTTONS
-       ========================================================= */
-
-    .btn-swezon-home {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 9px;
-        min-height: 48px;
-        padding: 0 24px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-        border: none;
-        color: #ffffff !important;
-        font-size: .9rem;
-        font-weight: 750;
-        text-decoration: none;
-        box-shadow: 0 8px 22px rgba(109, 40, 217, .22);
-        transition: all .2s ease;
-    }
-
-    .btn-swezon-home:hover {
-        color: #ffffff !important;
-        transform: translateY(-2px);
-        background: linear-gradient(135deg, #7c3aed, #581c87);
-        box-shadow: 0 12px 28px rgba(109, 40, 217, .32);
-    }
-
-    .btn-swezon-download {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 9px;
-        min-height: 48px;
-        padding: 0 24px;
-        border-radius: 12px;
-        background: #ffffff;
-        border: 2px solid #8b5cf6;
-        color: #7c3aed !important;
-        font-size: .9rem;
-        font-weight: 750;
-        text-decoration: none;
-        box-shadow: 0 4px 14px rgba(139, 92, 246, .12);
-        transition: all .2s ease;
-    }
-
-    .btn-swezon-download:hover {
-        background: #f5f3ff;
-        color: #6d28d9 !important;
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(139, 92, 246, .2);
-    }
-
-    /* =========================================================
-       BOTTOM DECORATIVE WAVES
-       ========================================================= */
-
-    .receipt-waves {
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        height: 90px;
-        overflow: hidden;
-        pointer-events: none;
-        opacity: .6;
-    }
-
-    .receipt-waves::before {
-        content: "";
-        position: absolute;
-        width: 110%;
-        height: 90px;
-        left: -5%;
-        bottom: -55px;
-        border-radius: 50%;
-        background: rgba(139, 92, 246, .15);
-        transform: rotate(-2deg);
-    }
-
-    .receipt-waves::after {
-        content: "";
-        position: absolute;
-        width: 110%;
-        height: 70px;
-        left: -5%;
-        bottom: -50px;
-        border-radius: 50%;
-        background: rgba(192, 132, 252, .18);
-        transform: rotate(2deg);
-    }
-
-    /* =========================================================
-       HIDDEN TICKET RENDERING CONTAINER
-       ========================================================= */
-    .hidden-ticket-container {
-        position: absolute;
-        left: -9999px;
-        top: -9999px;
-        visibility: visible;
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    .ticket-wrapper {
-        position: relative;
-        width: 1600px;
-        height: 517px;
-    }
-
-    .ticket-bg {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 1600px;
-        height: 517px;
-    }
-
-    .qr-box {
-        position: absolute;
-        top: 126px;
-        left: 950px;
-        width: 310px;
-        height: 310px;
-    }
-
-    .qr-box img {
-        width: 100%;
-        height: 100%;
-        display: block;
-    }
-    
-    /* Ticket Number Area */
-    .ticket-number-area {
-        position: absolute;
-        top: 300px;
-        left: 1390px;
-        width: 60px;
-        height: 360px;
-    }
-
-    .ticket-number {
-        font-size: 24px;
-        font-weight: 800;
-        color: #000000;
-        -webkit-transform: rotate(270deg);
-        transform: rotate(270deg);
-        -webkit-transform-origin: top left;
-        transform-origin: top left;
-        position: absolute;
-        top: 0;
-        left: 0;
-        white-space: nowrap;
-    }
-
-    /* Name & Phone Area */
-    .buyer-data-area {
-        position: absolute;
-        top: 390px;
-        left: 1480px;
-        width: 60px;
-        height: 500px;
-    }
-
-    .buyer-info-group {
-        -webkit-transform: rotate(270deg);
-        transform: rotate(270deg);
-        -webkit-transform-origin: top left;
-        transform-origin: top left;
-        position: absolute;
-        top: 0;
-        left: 0;
-        white-space: nowrap;
-    }
-
-    .buyer-name {
-        font-size: 30px;
-        font-weight: 700;
-        color: #FFFFFF;
-        text-transform: uppercase;
-        display: block;
-        margin-bottom: 10px;
-    }
-
-    .buyer-phone {
-        font-size: 28px;
-        font-weight: 600;
-        color: #FFFFFF;
-        display: block;
-    }
-
-    /* =========================================================
-       MOBILE
-       ========================================================= */
-
-    @media (max-width: 767.98px) {
-
-        .swezon-receipt-section {
-            padding: 30px 12px;
-            align-items: flex-start;
-        }
-
-        .swezon-receipt {
-            border-radius: 14px;
-        }
-
-        .receipt-header {
-            min-height: 95px;
-            padding: 18px 18px;
-        }
-
-        .receipt-logo {
-            height: 55px;
-            max-width: 180px;
-        }
-
-        .receipt-title {
-            padding: 7px 11px;
-            font-size: 12px;
-        }
-
-        .receipt-title i {
-            font-size: 12px;
-        }
-
-        .receipt-main {
-            padding: 35px 18px 30px;
-        }
-
-        .success-icon {
-            width: 62px;
-            height: 62px;
-            font-size: 25px;
-            margin-bottom: 18px;
-        }
-
-        .congratulations-title {
-            font-size: 2rem;
-        }
-
-        .success-message {
-            font-size: .9rem;
-            margin-bottom: 25px;
-        }
-
-        .amount-box {
-            padding: 20px 15px;
-            margin-bottom: 22px;
-        }
-
-        .amount-value {
-            font-size: 2rem;
-        }
-
-        .receipt-detail-row {
-            min-height: 58px;
-            padding: 11px 14px;
-            gap: 12px;
-        }
-
-        .receipt-detail-label {
-            font-size: .82rem;
-        }
-
-        .receipt-detail-value {
-            font-size: .86rem;
-        }
-
-        .receipt-cut-line {
-            margin: 0 20px;
-        }
-
-        .receipt-footer {
-            padding: 22px 18px 28px;
-        }
-
-        .thank-you {
-            font-size: 1.1rem;
-        }
-
-        .receipt-actions {
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .btn-swezon-home,
-        .btn-swezon-download {
-            width: 100%;
-        }
-    }
-</style>
-
-
-<section class="swezon-receipt-section" id="receipt-capture-area">
-
-    {{-- Floating Confetti --}}
-    <div class="receipt-confetti">
-        <span></span>
-        <span></span>
-        <span></span>
-        <span></span>
-        <span></span>
-        <span></span>
-        <span></span>
-    </div>
-
-
-    {{-- E-Receipt --}}
-    <div class="swezon-receipt">
-
-        {{-- =====================================================
-             HEADER
-             ===================================================== --}}
-        <div class="receipt-header">
-
-            <img
-                src="{{ asset('assets/img/logo/Swezon_Logo1.1V.png') }}"
-                alt="Swezon"
-                class="receipt-logo"
-            >
-
-            <div class="receipt-title">
-                <i class="fas fa-receipt"></i>
-                <span>E-Receipt</span>
+@php
+    $attendeeTotal = $order->attendees->count();
+@endphp
+
+<div class="suc">
+
+    {{-- HERO --}}
+    <header class="suc-hero">
+        <span class="suc-orb suc-orb--a" aria-hidden="true"></span>
+        <span class="suc-orb suc-orb--b" aria-hidden="true"></span>
+
+        <div class="container">
+            <ol class="suc-steps" aria-label="Registration progress">
+                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Tickets</li>
+                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Participant details</li>
+                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Waiver</li>
+                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Payment</li>
+            </ol>
+
+            <div class="suc-hero__row">
+                <span class="suc-check" aria-hidden="true">
+                    <svg viewBox="0 0 52 52" width="52" height="52">
+                        <path d="M14 27 L23 36 L39 17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+                <div>
+                    <h1 class="suc-title">Congratulations!</h1>
+                    <p class="suc-lead">
+                        Your payment has been successfully completed.
+                        {{ $attendeeTotal === 1 ? 'Your ticket is' : 'Your tickets are' }} ready to download.
+                    </p>
+                </div>
             </div>
-
         </div>
+    </header>
 
+    {{-- MAIN RECEIPT --}}
+    <main class="suc-main" id="receipt-capture-area">
+        <div class="container">
+            <div class="suc-grid">
 
-        {{-- =====================================================
-             MAIN CONTENT
-             ===================================================== --}}
-        <div class="receipt-main">
+                <section class="suc-ticket" aria-label="Swezon payment receipt">
+                    <div class="suc-ticket__top">
+                        {{-- Keep the original Swezon logo --}}
+                        <span class="suc-logo-wrap">
+                            <img src="{{ asset('assets/img/logo/Swezon_Logo1.1V.png') }}" alt="Swezon" class="suc-logo">
+                        </span>
 
-            {{-- Success Icon --}}
-            <div class="success-icon">
-                <i class="fas fa-check"></i>
+                        <span class="suc-paid">
+                            <i class="fas fa-check" aria-hidden="true"></i>
+                            Payment confirmed
+                        </span>
+
+                        <p class="suc-label">Total paid</p>
+                        <p class="suc-amount">
+                            {{ number_format($order->total_amount, 2) }} <small>MMK</small>
+                        </p>
+
+                        <dl class="suc-rows">
+                            <div>
+                                <dt>Order number</dt>
+                                <dd class="suc-order">
+                                    <span id="order-number-text">#{{ $order->order_number }}</span>
+                                    <button type="button" class="suc-copy" id="copy-order-btn"
+                                            data-copy="{{ $order->order_number }}"
+                                            aria-label="Copy order number">
+                                        <i class="far fa-copy" aria-hidden="true"></i>
+                                    </button>
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>Number of attendees</dt>
+                                <dd>{{ $attendeeTotal }} {{ $attendeeTotal === 1 ? 'Attendee' : 'Attendees' }}</dd>
+                            </div>
+
+                            {{-- Group Buy details, when applicable --}}
+                            @if(method_exists($order, 'isGroupBuy') && $order->isGroupBuy())
+                                <div>
+                                    <dt>Group buy applied</dt>
+                                    <dd>{{ $order->group_buy_name ?: (($order->group_buy_quantity ?? $attendeeTotal) . '-ticket group') }}</dd>
+                                </div>
+                                <div>
+                                    <dt>Group discount</dt>
+                                    <dd class="suc-discount">- {{ number_format($order->group_buy_discount ?? 0, 2) }} MMK</dd>
+                                </div>
+                            @endif
+                        </dl>
+                    </div>
+
+                    <div class="suc-ticket__perf" aria-hidden="true"></div>
+
+                    <div class="suc-ticket__stub">
+                        <button type="button" id="download-receipt-btn" class="suc-btn suc-btn--primary">
+                            <i class="fas fa-download" aria-hidden="true"></i>
+                            <span>{{ $attendeeTotal > 1 ? 'Download All Tickets (ZIP)' : 'Download Ticket' }}</span>
+                        </button>
+
+                        <p class="suc-error" id="download-error" role="alert" hidden>
+                            We couldn't prepare your ticket. Please try again. If the problem continues, contact the organiser with your order number.
+                        </p>
+
+                        <a href="{{ route('home') }}" class="suc-btn suc-btn--outline">
+                            <i class="fas fa-home" aria-hidden="true"></i>
+                            <span>Return to Home</span>
+                        </a>
+
+                        <p class="suc-note">
+                            Each ticket has its own QR code for check-in. Keep it safe and show it when asked.
+                        </p>
+                    </div>
+                </section>
+
+                <aside class="suc-side">
+                    <section class="suc-card" aria-labelledby="suc-tickets-title">
+                        <h2 class="suc-h" id="suc-tickets-title">
+                            {{ $attendeeTotal === 1 ? 'Your Ticket' : 'Your Tickets' }}
+                        </h2>
+
+                        <ul class="suc-people">
+                            @foreach($order->attendees as $index => $attendee)
+                                <li>
+                                    <span class="suc-people__icon" aria-hidden="true"><i class="fas fa-ticket-alt"></i></span>
+                                    <span class="suc-people__text">
+                                        <span class="suc-people__name">{{ $attendee->full_name }}</span>
+                                        @if(filled($attendee->ticket_code))
+                                            <span class="suc-people__code">{{ $attendee->ticket_code }}</span>
+                                        @endif
+                                    </span>
+
+                                    @if($attendeeTotal > 1)
+                                        <button type="button"
+                                            class="suc-mini"
+                                            data-ticket-index="{{ $index }}"
+                                            aria-label="Download ticket for {{ $attendee->full_name }}">
+                                            <i class="fas fa-download" aria-hidden="true"></i>
+                                            <span>Download</span>
+                                        </button>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+
+                    <section class="suc-card" aria-labelledby="suc-next-title">
+                        <h2 class="suc-h" id="suc-next-title">What to do next</h2>
+                        <ol class="suc-how">
+                            <li><span class="suc-how__n">1</span><span>Download {{ $attendeeTotal === 1 ? 'your ticket' : 'your tickets' }} and save {{ $attendeeTotal === 1 ? 'it' : 'them' }} on your phone.</span></li>
+                            <li><span class="suc-how__n">2</span><span>Bring {{ $attendeeTotal === 1 ? 'it' : 'them' }} to the event, on your phone or printed.</span></li>
+                            <li><span class="suc-how__n">3</span><span>Show the QR code at check-in.</span></li>
+                        </ol>
+                    </section>
+                </aside>
+
             </div>
-
-            {{-- Congratulations --}}
-            <h1 class="congratulations-title">
-                Congratulations!
-            </h1>
-
-            <p class="success-message">
-                Your payment has been successfully completed.
-            </p>
-
-
-            {{-- Amount --}}
-            <div class="amount-box">
-
-                <div class="amount-label">
-                    Total Amount
-                </div>
-
-                <div class="amount-value">
-                    {{ number_format($order->total_amount, 2) }}
-                    <span class="amount-currency">MMK</span>
-                </div>
-
-            </div>
-
-
-            {{-- =================================================
-                 INFORMATION DETAILS
-                 ================================================= --}}
-            <div class="receipt-details">
-
-                {{-- Order Number --}}
-                <div class="receipt-detail-row">
-
-                    <span class="receipt-detail-label">
-                        Order Number
-                    </span>
-
-                    <span class="receipt-detail-value order-number">
-                        #{{ $order->order_number }}
-                    </span>
-
-                </div>
-
-
-                {{-- Amount --}}
-                <div class="receipt-detail-row">
-
-                    <span class="receipt-detail-label">
-                        Amount
-                    </span>
-
-                    <span class="receipt-detail-value">
-                        {{ number_format($order->total_amount, 2) }} MMK
-                    </span>
-
-                </div>
-
-
-                {{-- Attendees --}}
-                <div class="receipt-detail-row">
-
-                    <span class="receipt-detail-label">
-                        Number of Attendees
-                    </span>
-
-                    <span class="receipt-detail-value attendee-count">
-                        <i class="fas fa-users"></i>
-                        {{ $order->attendees->count() }}
-                        {{ $order->attendees->count() == 1 ? 'Attendee' : 'Attendees' }}
-                    </span>
-
-                </div>
-
-            </div>
-
         </div>
+    </main>
+</div>
 
-
-        {{-- Receipt Cut Line --}}
-        <div class="receipt-cut-line"></div>
-
-
-        {{-- =====================================================
-             FOOTER
-             ===================================================== --}}
-        <div class="receipt-footer">
-
-            <p class="thank-you">
-                Thank you for using Swezon!
-            </p>
-
-            <p class="thank-you-subtitle">
-                Your registration has been successfully confirmed.
-            </p>
-
-            <div class="receipt-actions">
-                <button type="button" id="download-receipt-btn" class="btn-swezon-download">
-                    <i class="fas fa-download"></i>
-                    <span>Download Ticket</span>
-                </button>
-
-                <a
-                    href="{{ route('home') }}"
-                    class="btn-swezon-home"
-                >
-                    <i class="fas fa-home"></i>
-                    <span>Return to Home</span>
-                    <i class="fas fa-arrow-right"></i>
-                </a>
-            </div>
-
-        </div>
-
-    </div>
-
-
-    {{-- Decorative Bottom Waves --}}
-    <div class="receipt-waves"></div>
-
-</section>
-
-{{-- Hidden Ticket Render Nodes synced with backend fields --}}
+{{-- Hidden ticket render nodes: use each attendee's saved Ticket Design Studio layout --}}
 <div class="hidden-ticket-container" id="ticket-nodes-wrapper">
     @foreach($order->attendees as $index => $attendee)
         @php
+            $attendee->loadMissing('ticketCategory.event');
+
+            $category = $attendee->ticketCategory;
+            $ticketEvent = $category->event ?? $order->event;
+
+            $design = $category->ticket_design ?? [];
+            $design = is_array($design) ? $design : [];
+            $elements = is_array($design['elements'] ?? null) ? $design['elements'] : [];
+
+            $ticketBgBase64 = null;
+            $background = $design['background'] ?? null;
+
+            if (is_string($background) && $background !== '') {
+                try {
+                    if (preg_match('~^https?://~i', $background)) {
+                        $imageData = @file_get_contents($background, false, stream_context_create([
+                            'http' => ['timeout' => 5],
+                        ]));
+                    } else {
+                        $backgroundPath = ltrim($background, '/');
+                        if (str_starts_with($backgroundPath, 'storage/')) {
+                            $backgroundPath = substr($backgroundPath, strlen('storage/'));
+                        }
+
+                        $imageData = \Illuminate\Support\Facades\Storage::disk('public')->exists($backgroundPath)
+                            ? \Illuminate\Support\Facades\Storage::disk('public')->get($backgroundPath)
+                            : null;
+                    }
+
+                    if (!empty($imageData)) {
+                        $mime = 'image/jpeg';
+                        if (function_exists('finfo_open')) {
+                            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                            if ($finfo) {
+                                $detectedMime = finfo_buffer($finfo, $imageData);
+                                finfo_close($finfo);
+                                if (in_array($detectedMime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) {
+                                    $mime = $detectedMime;
+                                }
+                            }
+                        }
+                        $ticketBgBase64 = 'data:' . $mime . ';base64,' . base64_encode($imageData);
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Could not load ticket background on Swezon success page.', [
+                        'attendee_id' => $attendee->id,
+                        'background' => $background,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
             if (empty($attendee->verification_token)) {
                 $attendee->verification_token = \Illuminate\Support\Str::random(64);
                 $attendee->save();
             }
 
-            // Calculate sequential ticket number
-            $sequentialTicketNumber = $attendee->ticket_code;
-
-            // Encode background image safely
-            $ticketBgPath = public_path('assets/img/ticket/ticket1.jpg');
-            $ticketBgBase64 = (file_exists($ticketBgPath) && filesize($ticketBgPath) <= 2 * 1024 * 1024)
-                ? 'data:image/jpeg;base64,' . base64_encode(file_get_contents($ticketBgPath))
-                : null;
-
-            // Verification URL
             $verificationUrl = route('ticket.verify', ['token' => $attendee->verification_token]);
+            $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=310x310&data=' . urlencode($verificationUrl);
+            $qrContext = stream_context_create(['http' => ['timeout' => 5]]);
+            $qrImageData = @file_get_contents($qrApiUrl, false, $qrContext);
+            $qrBase64 = $qrImageData ? 'data:image/png;base64,' . base64_encode($qrImageData) : null;
 
-            $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=310x310&data='
-                    . urlencode($verificationUrl);
-
-                $context = stream_context_create([
-                    'http' => [
-                        'timeout' => 5
-                    ]
-                ]);
-
-                $qrImageData = @file_get_contents(
-                    $qrApiUrl,
-                    false,
-                    $context
-                );
-
-                $qrBase64 = $qrImageData
-                    ? 'data:image/png;base64,' . base64_encode($qrImageData)
-                    : null;
+            $elementValues = [
+                'attendee_name' => $attendee->full_name ?? '',
+                'phone' => $attendee->phone ?? '',
+                'ticket_number' => $attendee->ticket_code ?? '',
+                'bib_number' => $attendee->bib_number ?? '',
+                'event_name' => $ticketEvent->title ?? '',
+            ];
         @endphp
 
         <div class="ticket-wrapper" id="render-ticket-node-{{ $index }}">
             @if($ticketBgBase64)
-                <img src="{{ $ticketBgBase64 }}" class="ticket-bg" alt="Ticket BG">
+                <img src="{{ $ticketBgBase64 }}" class="ticket-bg" alt="Ticket background">
             @endif
 
-            <div class="qr-box">
-                <img
-                    src="{{ $qrBase64 }}"
-                    class="ticket-qr"
-                    alt="QR Code"
-                >
-            </div>
+            @foreach($elements as $element)
+                @php
+                    $type = $element['type'] ?? '';
+                    $x = max(0, min(1600, (float) ($element['x'] ?? 0)));
+                    $y = max(0, min(517, (float) ($element['y'] ?? 0)));
+                    $width = max(1, min(1600, (float) ($element['width'] ?? 100)));
+                    $height = max(1, min(517, (float) ($element['height'] ?? 40)));
+                    $fontSize = max(6, min(120, (float) ($element['fontSize'] ?? 24)));
+                    $rotation = max(-360, min(360, (float) ($element['rotation'] ?? 0)));
+                    $color = $element['color'] ?? '#222222';
 
-            <!-- Ticket Number Area -->
-            <div class="ticket-number-area">
-                <div class="ticket-number">
-                    {{ $sequentialTicketNumber }}
-                </div>
-            </div>
+                    if (!is_string($color) || !preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
+                        $color = '#222222';
+                    }
 
-            <!-- Name & Phone Area -->
-            <div class="buyer-data-area">
-                <div class="buyer-info-group">
-                    <span class="buyer-name">{{ $attendee->full_name ?? '' }}</span>
-                    <span class="buyer-phone">{{ $attendee->phone ?? '' }}</span>
+                    $elementStyle = sprintf(
+                        'left:%.2fpx;top:%.2fpx;width:%.2fpx;height:%.2fpx;font-size:%.2fpx;color:%s;transform:rotate(%.2fdeg);',
+                        $x, $y, $width, $height, $fontSize, $color, $rotation
+                    );
+
+                    $elementClass = 'ticket-element';
+                    if ($type === 'qr') {
+                        $elementClass .= ' ticket-element-qr';
+                    } elseif ($type === 'ticket_number') {
+                        $elementClass .= ' ticket-number';
+                    }
+                @endphp
+
+                <div class="{{ $elementClass }}" style="{{ $elementStyle }}">
+                    @if($type === 'qr')
+                        @if($qrBase64)
+                            <img src="{{ $qrBase64 }}" alt="Ticket verification QR code">
+                        @endif
+                    @elseif(array_key_exists($type, $elementValues))
+                        <span class="ticket-element-text">{{ $elementValues[$type] }}</span>
+                    @endif
                 </div>
-            </div>
+            @endforeach
         </div>
     @endforeach
 </div>
 
-{{-- Include html2canvas, jspdf, and JSZip CDNs --}}
+@endsection
+
+@push('styles')
+<style>
+.suc {
+    --suc-bg: #0f0720;
+    --suc-surface: #1a0d33;
+    --suc-surface-2: #231245;
+    --suc-ink: #f6f0ff;
+    --suc-muted: #a99bc9;
+    --suc-line: rgba(255, 255, 255, .10);
+    --suc-purple: #8b5cf6;
+    --suc-purple-deep: #6d28d9;
+    --suc-pink: #ec4899;
+    --suc-pink-soft: #f9a8d4;
+    --suc-green: #34d399;
+    --suc-display: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    position: relative;
+    color: var(--suc-ink);
+    background: var(--suc-bg);
+}
+
+/* ---------- Hero ---------- */
+.suc-hero {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(1.5rem, 3.5vw, 2.5rem) 0 clamp(4rem, 8vw, 6rem);
+    background:
+        radial-gradient(60% 90% at 88% 20%, rgba(236, 72, 153, .38), transparent 70%),
+        radial-gradient(55% 90% at 8% 0%, rgba(139, 92, 246, .45), transparent 70%),
+        linear-gradient(160deg, #1b0a3a, #0f0720);
+    color: #fff;
+}
+.suc-hero .container { position: relative; z-index: 2; }
+.suc-orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; pointer-events: none; z-index: 1; }
+.suc-orb--a { width: 260px; height: 260px; top: -80px; left: -60px; background: #8b5cf6; }
+.suc-orb--b { width: 300px; height: 300px; right: -90px; bottom: -120px; background: #ec4899; }
+
+.suc-steps { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 2rem; padding: 0; list-style: none; }
+.suc-steps li {
+    display: inline-flex; align-items: center; gap: .6rem;
+    padding: .4rem 1rem .4rem .4rem;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .06);
+    backdrop-filter: blur(8px);
+    color: rgba(255, 255, 255, .88);
+    font-size: .9rem; font-weight: 600;
+}
+.suc-steps__n {
+    display: grid; place-items: center;
+    width: 1.8rem; height: 1.8rem; border-radius: 50%;
+    background: linear-gradient(135deg, var(--suc-purple), var(--suc-pink));
+    color: #fff; font-size: .7rem;
+}
+
+.suc-hero__row { display: flex; align-items: center; gap: clamp(1rem, 3vw, 1.75rem); }
+.suc-check {
+    position: relative;
+    display: grid; flex: none; place-items: center;
+    width: clamp(4.25rem, 10vw, 5.5rem); height: clamp(4.25rem, 10vw, 5.5rem);
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--suc-purple), var(--suc-pink));
+    box-shadow: 0 0 0 10px rgba(236, 72, 153, .18), 0 0 50px rgba(236, 72, 153, .45);
+    animation: suc-glow 2.8s ease-in-out infinite;
+}
+.suc-check svg { width: 58%; height: 58%; }
+.suc-check path { stroke-dasharray: 48; stroke-dashoffset: 48; animation: suc-draw .6s .35s ease-out forwards; }
+@keyframes suc-draw { to { stroke-dashoffset: 0; } }
+@keyframes suc-glow {
+    0%, 100% { box-shadow: 0 0 0 10px rgba(236, 72, 153, .18), 0 0 40px rgba(236, 72, 153, .35); }
+    50%      { box-shadow: 0 0 0 16px rgba(236, 72, 153, .08), 0 0 64px rgba(139, 92, 246, .55); }
+}
+
+.suc-title {
+    margin: 0 0 .6rem;
+    font-family: var(--suc-display);
+    font-size: clamp(2.2rem, 5.5vw, 3.8rem);
+    font-weight: 800; line-height: 1.04; letter-spacing: -.025em;
+    background: linear-gradient(90deg, #fff 20%, var(--suc-pink-soft) 70%, #c4b5fd);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.suc-lead { max-width: 52ch; margin: 0; color: rgba(255, 255, 255, .82); font-size: 1.0625rem; line-height: 1.65; }
+
+/* ---------- Main ---------- */
+.suc-main {
+    position: relative; z-index: 3;
+    margin-top: -2rem;
+    padding: clamp(2rem, 5vw, 3rem) 0 clamp(3.5rem, 8vw, 6rem);
+    border-radius: 32px 32px 0 0;
+    background: var(--suc-bg);
+    box-shadow: 0 -20px 60px rgba(139, 92, 246, .12);
+}
+.suc-grid {
+    display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    gap: 1.75rem; align-items: start;
+    max-width: 960px; margin-inline: auto;
+}
+.suc-label { margin: 0; color: var(--suc-muted); font-size: .9rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+
+/* ---------- Receipt ticket ---------- */
+.suc-ticket {
+    position: relative; overflow: hidden;
+    border: 1px solid var(--suc-line);
+    border-radius: 24px;
+    background:
+        radial-gradient(120% 60% at 50% 0%, rgba(139, 92, 246, .22), transparent 70%),
+        var(--suc-surface);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .45), 0 0 0 1px rgba(236, 72, 153, .06);
+    animation: suc-drop .8s cubic-bezier(.2, .9, .25, 1.05) both;
+}
+.suc-ticket::before {
+    content: ''; position: absolute; inset: 0 0 auto 0; height: 4px;
+    background: linear-gradient(90deg, var(--suc-purple), var(--suc-pink));
+}
+@keyframes suc-drop { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: translateY(0); } }
+
+.suc-ticket__top { padding: 1.9rem 1.75rem 1.5rem; text-align: center; }
+.suc-logo-wrap {
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-bottom: 1.25rem; padding: .5rem 1.1rem;
+    border-radius: 16px; background: #fff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+.suc-logo { display: block; width: auto; max-width: 200px; height: 64px; object-fit: contain; }
+
+.suc-paid {
+    display: flex; width: fit-content; align-items: center; gap: .5rem;
+    margin: 0 auto 1.25rem; padding: .4rem .95rem;
+    border: 1px solid rgba(52, 211, 153, .35);
+    border-radius: 999px;
+    background: rgba(52, 211, 153, .12);
+    color: var(--suc-green); font-size: .9rem; font-weight: 700;
+}
+.suc-paid i { font-size: .75rem; }
+
+.suc-amount {
+    margin: .2rem 0 1.5rem;
+    font-family: var(--suc-display);
+    font-size: clamp(2.1rem, 6vw, 2.8rem);
+    font-weight: 800; line-height: 1.1; letter-spacing: -.025em;
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+    background: linear-gradient(90deg, #fff, var(--suc-pink-soft));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.suc-amount small { color: var(--suc-pink-soft); -webkit-text-fill-color: var(--suc-pink-soft); font-size: 1rem; font-weight: 700; letter-spacing: 0; }
+
+.suc-rows { display: grid; gap: .75rem; margin: 0; text-align: left; }
+.suc-rows > div {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: .8rem 1rem;
+    border: 1px solid var(--suc-line);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .04);
+}
+.suc-rows dt { margin: 0; color: var(--suc-muted); font-size: .9rem; font-weight: 600; }
+.suc-rows dd { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--suc-ink); font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.suc-order { font-variant-numeric: tabular-nums; }
+.suc-discount { color: var(--suc-green) !important; }
+
+.suc-copy {
+    display: inline-grid; place-items: center;
+    width: 1.9rem; height: 1.9rem; flex: none;
+    border: 1px solid var(--suc-line); border-radius: 8px;
+    background: rgba(255, 255, 255, .06);
+    color: var(--suc-pink-soft); font-size: .8rem; cursor: pointer;
+    transition: background-color .2s ease, color .2s ease;
+}
+.suc-copy:hover { background: rgba(236, 72, 153, .22); color: #fff; }
+.suc-copy.is-copied { background: rgba(52, 211, 153, .2); color: var(--suc-green); border-color: rgba(52, 211, 153, .4); }
+
+/* Perforation: notch colour matches the page background */
+.suc-ticket__perf { position: relative; height: 0; margin: 0 26px; border-top: 2px dashed rgba(236, 72, 153, .35); }
+.suc-ticket__perf::before, .suc-ticket__perf::after {
+    content: ''; position: absolute; top: -14px; width: 26px; height: 26px;
+    border: 1px solid var(--suc-line); border-radius: 50%; background: var(--suc-bg);
+}
+.suc-ticket__perf::before { left: -39px; clip-path: inset(0 0 0 50%); }
+.suc-ticket__perf::after { right: -39px; clip-path: inset(0 50% 0 0); }
+
+.suc-ticket__stub { display: grid; gap: .75rem; padding: 1.5rem 1.75rem 1.75rem; }
+.suc-note { margin: .25rem 0 0; color: var(--suc-muted); font-size: .875rem; line-height: 1.55; text-align: center; }
+.suc-error { margin: 0; padding: .8rem 1rem; border: 1px solid rgba(251, 113, 133, .35); border-radius: 14px; background: rgba(251, 113, 133, .12); color: #fecdd3; font-size: .9rem; line-height: 1.5; }
+.suc-error[hidden] { display: none; }
+
+/* ---------- Buttons ---------- */
+.suc-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
+    width: 100%; min-height: 3.25rem; padding: .8rem 1.4rem;
+    border: 1.5px solid transparent; border-radius: 999px; background: transparent;
+    font-size: 1rem; font-weight: 700; line-height: 1;
+    text-decoration: none !important; cursor: pointer;
+    transition: transform .2s ease, background-color .2s ease, box-shadow .2s ease, color .2s ease, border-color .2s ease;
+}
+.suc-btn:focus-visible, .suc-mini:focus-visible, .suc-copy:focus-visible { outline: 3px solid var(--suc-pink); outline-offset: 3px; }
+.suc-btn--primary {
+    background: linear-gradient(135deg, var(--suc-purple-deep), var(--suc-pink));
+    color: #fff !important;
+    box-shadow: 0 12px 30px rgba(236, 72, 153, .35);
+}
+.suc-btn--primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(236, 72, 153, .5); }
+.suc-btn--primary:disabled { background: #2d1f4a; color: #8d82a8 !important; box-shadow: none; cursor: progress; }
+.suc-btn--outline { border-color: rgba(236, 72, 153, .55); color: var(--suc-pink-soft) !important; }
+.suc-btn--outline:hover { background: rgba(236, 72, 153, .14); border-color: var(--suc-pink); color: #fff !important; }
+
+/* ---------- Side cards ---------- */
+.suc-side { display: grid; gap: 1.25rem; }
+.suc-card {
+    padding: clamp(1.25rem, 3vw, 1.75rem);
+    border: 1px solid var(--suc-line); border-radius: 22px;
+    background: var(--suc-surface);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .35);
+}
+.suc-h { margin: 0 0 1.1rem; color: #fff; font-family: var(--suc-display); font-size: 1.3rem; font-weight: 800; line-height: 1.2; letter-spacing: -.015em; }
+
+.suc-people { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.suc-people li {
+    display: flex; align-items: center; gap: .85rem;
+    padding: .75rem .9rem;
+    border: 1px solid var(--suc-line); border-radius: 16px;
+    background: rgba(255, 255, 255, .03);
+    transition: border-color .2s ease, background-color .2s ease;
+}
+.suc-people li:hover { border-color: rgba(236, 72, 153, .4); background: rgba(236, 72, 153, .06); }
+.suc-people__icon {
+    display: grid; flex: none; place-items: center;
+    width: 2.5rem; height: 2.5rem; border-radius: 12px;
+    background: linear-gradient(135deg, rgba(139, 92, 246, .35), rgba(236, 72, 153, .3));
+    color: #fff;
+}
+.suc-people__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.suc-people__name { color: var(--suc-ink); font-weight: 700; overflow-wrap: anywhere; }
+.suc-people__code { color: var(--suc-muted); font-size: .875rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.suc-mini {
+    display: inline-flex; align-items: center; gap: .45rem; flex: none;
+    min-height: 2.5rem; padding: .5rem .95rem;
+    border: 1.5px solid rgba(236, 72, 153, .55); border-radius: 999px; background: transparent;
+    color: var(--suc-pink-soft); font-size: .9rem; font-weight: 700; line-height: 1; cursor: pointer;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+.suc-mini i { font-size: .8rem; }
+.suc-mini:hover:not(:disabled) { background: linear-gradient(135deg, var(--suc-purple-deep), var(--suc-pink)); border-color: transparent; color: #fff; }
+.suc-mini:disabled { opacity: .55; cursor: progress; }
+
+.suc-how { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.suc-how li { display: flex; align-items: flex-start; gap: .85rem; color: var(--suc-muted); line-height: 1.6; }
+.suc-how__n {
+    display: grid; flex: none; place-items: center;
+    width: 1.8rem; height: 1.8rem; border-radius: 50%;
+    background: linear-gradient(135deg, var(--suc-purple), var(--suc-pink));
+    color: #fff; font-size: .8rem; font-weight: 700;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 860px) { .suc-grid { grid-template-columns: minmax(0, 1fr); max-width: 480px; } }
+@media (max-width: 575px) {
+    .suc-hero__row { flex-direction: column; align-items: flex-start; }
+    .suc-people li { flex-wrap: wrap; }
+    .suc-mini { width: 100%; justify-content: center; }
+}
+@media (max-width: 420px) { .suc-ticket__top, .suc-ticket__stub { padding-inline: 1.15rem; } }
+@media (prefers-reduced-motion: reduce) {
+    .suc *, .suc *::before, .suc *::after { animation: none !important; transition: none !important; }
+    .suc-check path { stroke-dashoffset: 0; }
+}
+
+/* Ticket Design Studio rendering area (kept white/neutral for PDF capture) */
+.hidden-ticket-container { position:absolute; left:-99999px; top:0; pointer-events:none; }
+.ticket-wrapper { position:relative; width:1600px; height:517px; overflow:hidden; background:#fff; }
+.ticket-bg { position:absolute; inset:0; width:1600px; height:517px; object-fit:fill; }
+.ticket-element { position:absolute; display:flex; align-items:center; justify-content:center; box-sizing:border-box; padding:4px; overflow:hidden; text-align:center; white-space:nowrap; transform-origin:center center; }
+.ticket-element-text { display:block; width:100%; overflow:hidden; white-space:nowrap; line-height:1.2; }
+.ticket-element-qr { padding:0; background:#fff; }
+.ticket-element-qr img { display:block; width:100%; height:100%; object-fit:fill; }
+</style>
+@endpush
+
 @push('scripts')
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"></script>
-<script>
-    // 1. Log the raw SVG markup string to check paths and attributes
-    console.log("Verification URL:", @json($verificationUrl));
-</script>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const downloadBtn = document.getElementById('download-receipt-btn');
-    const attendeeCount = {{ $order->attendees->count() }};
 
-    if (downloadBtn) {
-        const spanEl = downloadBtn.querySelector('span');
-        if (spanEl) {
-            spanEl.textContent = attendeeCount > 1 ? 'Download All Tickets (ZIP)' : 'Download Ticket';
-        }
+    // Copy order number
+    const copyBtn = document.getElementById('copy-order-btn');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+            const value = copyBtn.getAttribute('data-copy') || '';
+            const done = function () {
+                const icon = copyBtn.querySelector('i');
+                copyBtn.classList.add('is-copied');
+                if (icon) icon.className = 'fas fa-check';
+                setTimeout(function () {
+                    copyBtn.classList.remove('is-copied');
+                    if (icon) icon.className = 'far fa-copy';
+                }, 1600);
+            };
 
-        downloadBtn.addEventListener('click', async function () {
-            const originalHtml = downloadBtn.innerHTML;
-            downloadBtn.style.pointerEvents = 'none';
-
-            try {
-                const attendees = @json($order->attendees);
-                const { jsPDF } = window.jspdf;
-
-                if (attendeeCount === 1) {
-                    downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Generating Ticket PDF...</span>';
-                    const ticketNode = document.getElementById('render-ticket-node-0');
-                    
-                    // --- DEBUG LOGGING ---
-                    console.log('--- DEBUG: Single Ticket Node ---', ticketNode);
-                    if (ticketNode) {
-                        console.log('Node innerHTML length:', ticketNode.innerHTML.length);
-                        console.log('Node children count:', ticketNode.children.length);
-                    }
-                    // ---------------------
-
-                    const canvas = await html2canvas(ticketNode, {
-                        scale: 2,
-                        useCORS: true,
-                        allowTaint: false,
-                        backgroundColor: '#ffffff'
-                    });
-
-                    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-                    const pdf = new jsPDF({
-                        orientation: 'landscape',
-                        unit: 'px',
-                        format: [canvas.width, canvas.height]
-                    });
-                    pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width, canvas.height);
-
-                    const ticketNumText = ticketNode.querySelector('.ticket-number').textContent.trim();
-                    const sanitizedName = attendees[0].full_name ? attendees[0].full_name.replace(/[^a-zA-Z0-9]/g, '_') : 'Attendee';
-                    pdf.save(`Ticket_${ticketNumText}_${sanitizedName}.pdf`);
-                } else {
-                    const zip = new JSZip();
-
-                    for (let i = 0; i < attendees.length; i++) {
-                        downloadBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> <span>Packing PDF (${i + 1}/${attendeeCount})...</span>`;
-                        
-                        const ticketNode = document.getElementById('render-ticket-node-' + i);
-                        
-                        // --- DEBUG LOGGING ---
-                        console.log(`--- DEBUG: Ticket Node ${i} ---`, ticketNode);
-                        if (ticketNode) {
-                            console.log(`Node ${i} innerHTML length:`, ticketNode.innerHTML.length);
-                        }
-                        // ---------------------
-
-                        const canvas = await html2canvas(ticketNode, {
-                            scale: 2,
-                            useCORS: true,
-                            allowTaint: false,
-                            backgroundColor: '#ffffff'
-                        });
-
-                        const imgData = canvas.toDataURL('image/jpeg', 0.95);
-                        const pdf = new jsPDF({
-                            orientation: 'landscape',
-                            unit: 'px',
-                            format: [canvas.width, canvas.height]
-                        });
-                        pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width, canvas.height);
-
-                        const pdfBlob = pdf.output('blob');
-                        const ticketNumText = ticketNode.querySelector('.ticket-number').textContent.trim();
-                        const sanitizedName = attendees[i].full_name ? attendees[i].full_name.replace(/[^a-zA-Z0-9]/g, '_') : `Attendee_${i+1}`;
-                        
-                        zip.file(`Ticket_${ticketNumText}_${sanitizedName}.pdf`, pdfBlob);
-                    }
-
-                    downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Compiling ZIP...</span>';
-                    const content = await zip.generateAsync({ type: 'blob' });
-                    
-                    const link = document.createElement('a');
-                    link.href = URL.createObjectURL(content);
-                    link.download = 'Swezon_Tickets_{{ $order->order_number }}.zip';
-                    link.click();
-                    URL.revokeObjectURL(link.href);
-                }
-            } catch (err) {
-                console.error('Download processing error:', err);
-                alert('Failed to package ticket PDFs. Please try again.');
-            } finally {
-                downloadBtn.innerHTML = originalHtml;
-                downloadBtn.style.pointerEvents = 'auto';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(value).then(done).catch(function () {});
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = value;
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); done(); } catch (e) {}
+                ta.remove();
             }
         });
     }
+
+    const downloadBtn = document.getElementById('download-receipt-btn');
+    if (!downloadBtn) return;
+
+    const errorBox = document.getElementById('download-error');
+    const miniButtons = document.querySelectorAll('[data-ticket-index]');
+    const attendeeCount = {{ $attendeeTotal }};
+
+    const attendees = @json(
+        $order->attendees
+            ->map(fn ($a) => [
+                'full_name' => $a->full_name,
+                'ticket_code' => $a->ticket_code,
+            ])
+            ->values()
+    );
+
+    let busy = false;
+
+    function setBusy(state) {
+        busy = state;
+        downloadBtn.disabled = state;
+        downloadBtn.setAttribute('aria-busy', state ? 'true' : 'false');
+        miniButtons.forEach(btn => btn.disabled = state);
+    }
+
+    function showError(show) {
+        if (errorBox) errorBox.hidden = !show;
+    }
+
+    async function buildPdf(index) {
+        const ticketNode = document.getElementById('render-ticket-node-' + index);
+        if (!ticketNode) throw new Error('Ticket node not found: ' + index);
+
+        // Wait for ticket background and QR images to finish loading before capture.
+        const images = Array.from(ticketNode.querySelectorAll('img'));
+        await Promise.all(images.map(img => {
+            if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+            return new Promise(resolve => {
+                img.addEventListener('load', resolve, { once: true });
+                img.addEventListener('error', resolve, { once: true });
+                setTimeout(resolve, 6000);
+            });
+        }));
+
+        const canvas = await html2canvas(ticketNode, {
+            scale: 2,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: '#ffffff',
+            width: 1600,
+            height: 517,
+            windowWidth: 1600
+        });
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+            orientation: 'landscape',
+            unit: 'px',
+            format: [canvas.width, canvas.height]
+        });
+
+        pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width, canvas.height);
+
+        const numberEl = ticketNode.querySelector('.ticket-number');
+        const ticketNumText =
+            (numberEl ? numberEl.textContent.trim() : '') ||
+            (attendees[index] && attendees[index].ticket_code) ||
+            ('Ticket' + (index + 1));
+
+        const rawName = attendees[index] && attendees[index].full_name
+            ? attendees[index].full_name
+            : 'Attendee_' + (index + 1);
+        const sanitizedName = rawName.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+        return {
+            pdf: pdf,
+            filename: 'Ticket_' + ticketNumText.replace(/[^a-zA-Z0-9_-]/g, '_') + '_' + sanitizedName + '.pdf'
+        };
+    }
+
+    // Individual ticket downloads
+    miniButtons.forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            if (busy) return;
+
+            const index = parseInt(btn.getAttribute('data-ticket-index'), 10);
+            const originalHtml = btn.innerHTML;
+
+            showError(false);
+            setBusy(true);
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Preparing…</span>';
+
+            try {
+                const result = await buildPdf(index);
+                result.pdf.save(result.filename);
+            } catch (err) {
+                console.error('Ticket download failed:', err);
+                showError(true);
+            } finally {
+                btn.innerHTML = originalHtml;
+                setBusy(false);
+            }
+        });
+    });
+
+    // Main download: one PDF or ZIP containing all attendee tickets
+    downloadBtn.addEventListener('click', async function () {
+        if (busy) return;
+
+        const originalHtml = downloadBtn.innerHTML;
+        showError(false);
+        setBusy(true);
+
+        try {
+            if (attendeeCount === 1) {
+                downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Generating ticket PDF…</span>';
+                const result = await buildPdf(0);
+                result.pdf.save(result.filename);
+            } else {
+                const zip = new JSZip();
+                const usedNames = {};
+
+                for (let i = 0; i < attendeeCount; i++) {
+                    downloadBtn.innerHTML =
+                        '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>' +
+                        '<span>Packing PDF (' + (i + 1) + '/' + attendeeCount + ')…</span>';
+
+                    const result = await buildPdf(i);
+                    let filename = result.filename;
+
+                    if (usedNames[filename]) {
+                        filename = filename.replace(/\.pdf$/, '_' + (i + 1) + '.pdf');
+                    }
+                    usedNames[filename] = true;
+                    zip.file(filename, result.pdf.output('blob'));
+                }
+
+                downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Compiling ZIP…</span>';
+                const content = await zip.generateAsync({ type: 'blob' });
+                const objectUrl = URL.createObjectURL(content);
+                const link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = 'Swezon_Tickets_{{ $order->order_number }}.zip';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+            }
+        } catch (err) {
+            console.error('Ticket download failed:', err);
+            showError(true);
+        } finally {
+            downloadBtn.innerHTML = originalHtml;
+            setBusy(false);
+        }
+    });
 });
 </script>
 @endpush
-
-@endsection
