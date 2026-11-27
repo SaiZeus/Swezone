@@ -238,156 +238,54 @@ class CheckoutController extends Controller
         return view('checkout.payment', compact('order', 'mmqrData'));
     }
 
-    public function completePayment(Request $request, Order $order)
-    {
-        $order->load('attendees.ticketCategory.event');
-        
-        $order->update(['payment_status' => 'paid']);
-
-        $attendeeSummary = [];
-        $allocatedRegNumbers = [];
-        $allocatedSharedBibs = [];
-        $allocatedCategoryBibs = [];
-
-        foreach ($order->attendees as $attendee) {
-            $category = $attendee->ticketCategory;
-            $event = $category->event ?? null;
-
-            if ($category) {
-                $category->increment('tickets_sold');
-            }
-
-            // 1. Generate Bib Name upon payment success (if enabled)
-            $generatedBib = $attendee->bib_name;
-            if (empty($generatedBib) && $event && $event->enable_bib_number) {
-                if ($event->share_bib_prefix) {
-                    $prefix = !empty($event->event_bib_prefix) ? $event->event_bib_prefix : 'BIB';
-                    $startNum = $event->event_bib_start_number ?? 1;
-                    
-                    $dbBibs = Attendee::whereHas('ticketCategory', function ($q) use ($event) {
-                            $q->where('event_id', $event->id);
-                        })
-                        ->whereNotNull('bib_name')
-                        ->pluck('bib_name')
-                        ->map(function ($bib) use ($prefix) {
-                            $clean = str_replace(strtoupper($prefix) . '-', '', strtoupper($bib));
-                            return is_numeric($clean) ? (int)$clean : null;
-                        })
-                        ->filter()
-                        ->toArray();
-
-                    $usedBibs = array_merge($dbBibs, $allocatedSharedBibs[$event->id] ?? []);
-                    sort($usedBibs);
-
-                    $nextNum = $startNum;
-                    foreach ($usedBibs as $num) {
-                        if ($num == $nextNum) {
-                            $nextNum++;
-                        } elseif ($num > $nextNum) {
-                            break;
-                        }
-                    }
-                    $allocatedSharedBibs[$event->id][] = $nextNum;
-                } else {
-                    $prefix = !empty($category->bib_prefix) ? $category->bib_prefix : 'BIB';
-                    $startNum = $category->bib_start_number ?? 1;
-                    
-                    $dbBibs = Attendee::where('ticket_category_id', $category->id)
-                        ->whereNotNull('bib_name')
-                        ->pluck('bib_name')
-                        ->map(function ($bib) use ($prefix) {
-                            $clean = str_replace(strtoupper($prefix) . '-', '', strtoupper($bib));
-                            return is_numeric($clean) ? (int)$clean : null;
-                        })
-                        ->filter()
-                        ->toArray();
-
-                    $usedBibs = array_merge($dbBibs, $allocatedCategoryBibs[$category->id] ?? []);
-                    sort($usedBibs);
-
-                    $nextNum = $startNum;
-                    foreach ($usedBibs as $num) {
-                        if ($num == $nextNum) {
-                            $nextNum++;
-                        } elseif ($num > $nextNum) {
-                            break;
-                        }
-                    }
-                    $allocatedCategoryBibs[$category->id][] = $nextNum;
-                }
-
-                $generatedBib = strtoupper($prefix) . '-' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
-            }
-
-            // 2. Generate Ticket Code upon payment success
-            $ticketCode = $attendee->ticket_code;
-            if (empty($ticketCode) && $event) {
-                $ticketPrefix = !empty($event->event_bib_prefix) ? $event->event_bib_prefix : 'BGR26';
-
-                $dbRegs = Attendee::whereHas('ticketCategory', function ($q) use ($event) {
-                        $q->where('event_id', $event->id);
-                    })
-                    ->whereNotNull('ticket_code')
-                    ->pluck('ticket_code')
-                    ->map(function ($code) use ($ticketPrefix) {
-                        $clean = str_replace(strtoupper($ticketPrefix), '', strtoupper($code));
-                        return is_numeric($clean) ? (int)$clean : null;
-                    })
-                    ->filter()
-                    ->toArray();
-
-                $usedRegs = array_merge($dbRegs, $allocatedRegNumbers[$event->id] ?? []);
-                sort($usedRegs);
-
-                $nextRegNum = 1;
-                foreach ($usedRegs as $num) {
-                    if ($num == $nextRegNum) {
-                        $nextRegNum++;
-                    } elseif ($num > $nextNum) {
-                        break;
-                    }
-                }
-                $allocatedRegNumbers[$event->id][] = $nextRegNum;
-                $ticketCode = strtoupper($ticketPrefix) . str_pad($nextRegNum, 4, '0', STR_PAD_LEFT);
-            }
-
-            // Save the generated codes to the attendee record
-            $attendee->update([
-                'bib_name'    => $generatedBib,
-                'ticket_code' => $ticketCode,
-            ]);
-
-            // Increment promo code usage count only after successful payment completion
-            if (!empty($attendee->promo_code_id)) {
-                $promo = PromoCode::find($attendee->promo_code_id);
-                if ($promo) {
-                    $promo->increment('uses_count');
-                }
-            }
-
-            // Dispatch email job to background queue for instant checkout completion
-            SendTicketEmailJob::dispatch($attendee);
-
-            $attendeeSummary[] = "Name: {$attendee->full_name} | Email: {$attendee->email} | Ticket Code: {$attendee->ticket_code}";
-        }
-
-        // Send a dedicated success summary notification email directly to swezonticketing@gmail.com
-        try {
-            $successBody = "SUCCESSFUL PAYMENT CONFIRMATION\n\n" .
-                           "Order Number: {$order->order_number}\n" .
-                           "Total Amount: {$order->total_amount}\n\n" .
-                           "Attendees:\n" . implode("\n", $attendeeSummary);
-
-            Mail::raw($successBody, function ($message) use ($order) {
-                $message->to('swezonticketing@gmail.com')
-                        ->subject('✅ SUCCESS: Payment Completed - Order ' . $order->order_number);
-            });
-        } catch (\Exception $e) {
-            Log::error('Failed to send admin success summary email: ' . $e->getMessage());
-        }
-
+    
+public function completePayment(Request $request, Order $order)
+{
+    // Prevent duplicate ticket emails and admin notifications if payment
+    // has already been completed by the MMQR callback.
+    if (in_array(strtolower((string) $order->payment_status), ['paid', 'approved', 'completed'], true)) {
         return redirect()->route('checkout.success', $order);
     }
+
+    // The Order model observer handles ticket codes, bib numbers,
+    // tickets_sold, and promo-code usage when payment becomes paid.
+    $order->update([
+        'payment_status' => 'paid',
+    ]);
+
+    // Reload attendees so we use the codes generated by the observer.
+    $order->refresh()->load('attendees.ticketCategory.event');
+
+    $attendeeSummary = [];
+
+    foreach ($order->attendees as $attendee) {
+        // Do not increment tickets_sold, generate codes, or update promo
+        // usage here. Those responsibilities belong to the Order observer.
+
+        SendTicketEmailJob::dispatch($attendee);
+
+        $attendeeSummary[] = "Name: {$attendee->full_name} | Email: {$attendee->email} | Ticket Code: {$attendee->ticket_code}";
+    }
+
+    // Keep Swezon's admin payment confirmation email.
+    try {
+        $successBody = "SUCCESSFUL PAYMENT CONFIRMATION\n\n"
+            . "Order Number: {$order->order_number}\n"
+            . "Total Amount: {$order->total_amount}\n\n"
+            . "Attendees:\n"
+            . implode("\n", $attendeeSummary);
+
+        Mail::raw($successBody, function ($message) use ($order) {
+            $message->to('swezonticketing@gmail.com')
+                ->subject('✅ SUCCESS: Payment Completed - Order ' . $order->order_number);
+        });
+    } catch (\Exception $e) {
+        Log::error('Failed to send admin success summary email: ' . $e->getMessage());
+    }
+
+    return redirect()->route('checkout.success', $order);
+}
+
 
     public function success(Order $order)
     {
