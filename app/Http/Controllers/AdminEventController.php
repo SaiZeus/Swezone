@@ -1366,168 +1366,17 @@ class AdminEventController extends Controller
     }
 
     public function downloadAttendeeTicket($id)
-    {
-        ini_set('memory_limit', '1024M');
+{
+    ini_set('memory_limit', '1024M');
 
-        $attendee = Attendee::with([
-            'ticketCategory.event',
-        ])->findOrFail($id);
+    $attendee = Attendee::with('ticketCategory.event')->findOrFail($id);
 
-        if (empty($attendee->verification_token)) {
-            $attendee->verification_token = Str::random(64);
-            $attendee->save();
-        }
+    $name = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($attendee->ticket_code ?: $attendee->id));
 
-        $category = $attendee->ticketCategory;
-        $event = $category?->event;
-
-        $sequentialTicketNumber = $attendee->ticket_code;
-
-        /*
-        |--------------------------------------------------------------------------
-        | Load the saved category ticket design
-        |--------------------------------------------------------------------------
-        */
-        $design = $category?->ticket_design ?? [];
-        $design = is_array($design) ? $design : [];
-
-        $elements = $design['elements'] ?? [];
-
-        /*
-        |--------------------------------------------------------------------------
-        | Load the custom background, with ticket1.jpg as a fallback
-        |--------------------------------------------------------------------------
-        */
-        $ticketBgBase64 = null;
-        $customBackground = $design['background'] ?? null;
-
-        if ($customBackground) {
-            $customPath = Storage::disk('public')->path($customBackground);
-
-            if (
-                is_file($customPath) &&
-                filesize($customPath) <= 10 * 1024 * 1024
-            ) {
-                $imageInfo = @getimagesize($customPath);
-
-                if ($imageInfo !== false) {
-                    $mime = $imageInfo['mime'] ?? '';
-
-                    if (in_array($mime, ['image/jpeg', 'image/png'], true)) {
-                        $ticketBgBase64 = 'data:' . $mime . ';base64,' .
-                            base64_encode(file_get_contents($customPath));
-                    }
-                }
-            }
-        }
-
-        // Use the old background only when no valid custom background is available.
-        if (!$ticketBgBase64) {
-            $ticketBgPath = public_path('assets/img/ticket/ticket1.jpg');
-
-            if (
-                is_file($ticketBgPath) &&
-                filesize($ticketBgPath) <= 10 * 1024 * 1024
-            ) {
-                $imageInfo = @getimagesize($ticketBgPath);
-
-                if ($imageInfo !== false) {
-                    $mime = $imageInfo['mime'] ?? 'image/jpeg';
-
-                    $ticketBgBase64 = 'data:' . $mime . ';base64,' .
-                        base64_encode(file_get_contents($ticketBgPath));
-                }
-            }
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Generate the verification QR code locally
-        |--------------------------------------------------------------------------
-        */
-        $verificationUrl = route('ticket.verify', [
-            'token' => $attendee->verification_token,
-        ]);
-
-        $qrBase64 = null;
-
-        if (function_exists('imagecreatetruecolor')) {
-            $qrSize = 300;
-            $qrImage = imagecreatetruecolor($qrSize, $qrSize);
-
-            if ($qrImage !== false) {
-                $white = imagecolorallocate($qrImage, 255, 255, 255);
-                $black = imagecolorallocate($qrImage, 0, 0, 0);
-
-                imagefill($qrImage, 0, 0, $white);
-
-                // A QR code requires a QR encoder; GD alone cannot encode one.
-                imagedestroy($qrImage);
-            }
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Create QR code using the configured external QR service
-        |--------------------------------------------------------------------------
-        | The API response is converted to a data URI so Dompdf doesn't need
-        | to load a remote image while rendering the PDF.
-        */
-        $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&format=png&data=' .
-            urlencode($verificationUrl);
-
-        $context = stream_context_create([
-            'http' => [
-                'timeout' => 10,
-                'follow_location' => 1,
-                'user_agent' => 'EventPlusTicketPDF/1.0',
-            ],
-            'ssl' => [
-                'verify_peer' => true,
-                'verify_peer_name' => true,
-            ],
-        ]);
-
-        $qrImageData = @file_get_contents($qrApiUrl, false, $context);
-
-        if ($qrImageData !== false && str_starts_with($qrImageData, "\x89PNG\r\n\x1a\n")) {
-            $qrBase64 = 'data:image/png;base64,' . base64_encode($qrImageData);
-        } else {
-            \Log::warning('Ticket QR code generation failed', [
-                'attendee_id' => $attendee->id,
-                'verification_url' => $verificationUrl,
-            ]);
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Render the PDF
-        |--------------------------------------------------------------------------
-        */
-        $pdf = Pdf::setOptions([
-            'isHtml5ParserEnabled' => true,
-            'isRemoteEnabled' => false,
-            'defaultFont' => 'sans-serif',
-            'isFontSubsettingEnabled' => true,
-        ])->loadView('emails.ticket_pdf', [
-            'attendee' => $attendee,
-            'event' => $event,
-            'ticketCategory' => $category,
-            'ticketBgBase64' => $ticketBgBase64,
-            'qrBase64' => $qrBase64,
-            'formattedTicketRef' => $sequentialTicketNumber,
-            'ticketDesign' => $design,
-            'ticketElements' => $elements,
-        ])->setPaper('a4', 'landscape');
-
-        $safeTicketCode = preg_replace(
-            '/[^A-Za-z0-9_-]/',
-            '_',
-            (string) ($sequentialTicketNumber ?: $attendee->id)
-        );
-
-        return $pdf->download('Ticket_' . $safeTicketCode . '.pdf');
-    }
+    return app(\App\Services\TicketPdfService::class)
+        ->make($attendee)
+        ->download('Ticket_' . $name . '.pdf');
+}
 
     private function resizeImageToBase64(
         $filePath,

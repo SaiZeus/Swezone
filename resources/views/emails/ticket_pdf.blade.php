@@ -1,125 +1,91 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <meta charset="utf-8">
-    <title>Event Ticket</title>
-    <style>
-        @page {
-            margin: 0;
-            size: 1600px 517px;
-        }
-        body {
-            margin: 0;
-            padding: 0;
-            font-family: 'Helvetica', 'Arial', sans-serif;
-        }
-        .ticket-wrapper {
-            position: relative;
-            width: 1600px;
-            height: 517px;
-        }
-        .ticket-bg {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 1600px;
-            height: 517px;
-        }
-        .qr-box {
-            position: absolute;
-            top: 126px;
-            left: 950px;
-            width: 310px;
-            height: 310px;
-        }
-        .qr-box img {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-        
-        /* Ticket Number Area */
-        .ticket-number-area {
-            position: absolute;
-            top: 300px;
-            left: 1390px;
-            width: 60px;
-            height: 360px;
-        }
-        .ticket-number {
-            font-size: 24px;
-            font-weight: 800;
-            color: #000000;
-            -webkit-transform: rotate(270deg);
-            transform: rotate(270deg);
-            -webkit-transform-origin: top left;
-            transform-origin: top left;
-            position: absolute;
-            top: 0;
-            left: 0;
-            white-space: nowrap;
-        }
+<meta charset="utf-8">
+<title>Ticket</title>
+<style>
+@foreach($fontFaces as $face)
+@font-face {
+    font-family: '{{ $face['family'] }}';
+    font-style: normal;
+    font-weight: {{ $face['weight'] }};
+    src: url('{{ $face['path'] }}') format('truetype');
+}
+@endforeach
 
-        /* Name & Phone Area */
-        .buyer-data-area {
-            position: absolute;
-            top: 390px;
-            left: 1480px;
-            width: 60px;
-            height: 500px;
-        }
-        .buyer-info-group {
-            -webkit-transform: rotate(270deg);
-            transform: rotate(270deg);
-            -webkit-transform-origin: top left;
-            transform-origin: top left;
-            position: absolute;
-            top: 0;
-            left: 0;
-            white-space: nowrap;
-        }
-        .buyer-name {
-            font-size: 30px;
-            font-weight: 700;
-            color: #FFFFFF;
-            text-transform: uppercase;
-            display: block;
-            margin-bottom: 10px;
-        }
-        .buyer-phone {
-            font-size: 28px;
-            font-weight: 600;
-            color: #FFFFFF;
-            display: block;
-        }
-    </style>
+@page { margin: 0; }
+html, body { margin: 0; padding: 0; }
+body { font-family: '{{ $defaultFont }}', sans-serif; }
+
+/*
+ * The ticket is absolutely positioned at the page origin, so nothing sits in
+ * the normal flow. That makes it impossible for DomPDF to push content onto a
+ * second page (the blank first page you saw).
+ */
+.ticket {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: {{ $width }}px;
+    height: {{ $height }}px;
+    background: #ffffff;
+}
+.ticket-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: {{ $width }}px;
+    height: {{ $height }}px;
+}
+
+.el { position: absolute; }
+.el-table { border-collapse: collapse; }
+.el-table td { padding: 0; margin: 0; }
+
+.el-qr { background: #ffffff; }
+.el-qr img { position: absolute; left: 0; top: 0; }
+</style>
 </head>
 <body>
-    <div class="ticket-wrapper">
-        @isset($ticketBgBase64)
-            <img src="{{ $ticketBgBase64 }}" class="ticket-bg" alt="Ticket">
-        @endisset
 
-        <div class="qr-box">
-            @isset($qrBase64)
-                <img src="{{ $qrBase64 }}" alt="QR Code">
-            @endisset
-        </div>
+<div class="ticket">
 
-        <!-- Ticket Number Area -->
-        <div class="ticket-number-area">
-            <div class="ticket-number">
-                {{ $formattedTicketRef ?? '' }}
+    @if($background)
+        <img class="ticket-bg" src="{{ $background }}" alt="">
+    @endif
+
+    @foreach($items as $e)
+        @php
+            $box = 'left:' . $e['x'] . 'px;top:' . $e['y'] . 'px;'
+                 . 'width:' . $e['w'] . 'px;height:' . $e['h'] . 'px;';
+
+            $rotate = ((float) $e['rotation'] != 0)
+                ? 'transform:rotate(' . $e['rotation'] . 'deg);transform-origin:center center;'
+                : '';
+        @endphp
+
+        @if($e['type'] === 'qr')
+            @if($e['qr'])
+                <div class="el el-qr" style="{{ $box }}{{ $rotate }}">
+                    <img src="{{ $e['qr'] }}" alt=""
+                         style="width:{{ $e['w'] }}px;height:{{ $e['h'] }}px;">
+                </div>
+            @endif
+        @elseif($e['text'] !== '')
+            {{-- A table cell centres the text vertically; DomPDF's line-height centring sits too low and clips descenders. --}}
+            <div class="el" style="{{ $box }}{{ $rotate }}">
+                <table class="el-table" cellpadding="0" cellspacing="0"
+                       style="width:{{ $e['w'] }}px;height:{{ $e['h'] }}px;">
+                    <tr>
+                        <td align="center" valign="middle"
+                            style="width:{{ $e['w'] }}px;height:{{ $e['h'] }}px;text-align:center;vertical-align:middle;white-space:nowrap;line-height:1.2;font-size:{{ $e['fontSize'] }}px;color:{{ $e['color'] }};font-family:'{{ $e['fontFamily'] }}', '{{ $defaultFont }}', sans-serif;font-weight:{{ $e['bold'] ? 'bold' : 'normal' }};">{{ $e['text'] }}</td>
+                    </tr>
+                </table>
             </div>
-        </div>
+        @endif
+    @endforeach
 
-        <!-- Name & Phone Area -->
-        <div class="buyer-data-area">
-            <div class="buyer-info-group">
-                <span class="buyer-name">{{ $attendee->full_name ?? '' }}</span>
-                <span class="buyer-phone">{{ $attendee->phone ?? '' }}</span>
-            </div>
-        </div>
-    </div>
+</div>
+
 </body>
 </html>

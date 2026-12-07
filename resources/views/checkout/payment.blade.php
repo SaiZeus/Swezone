@@ -391,6 +391,16 @@
     .mmqr-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgba(236, 72, 153, 0.5); }
     .mmqr-btn:disabled { opacity: .6; cursor: progress; transform: none; }
 
+    /* Local-only test box */
+    .mmqr-local {
+        margin-bottom: 18px;
+        padding: 14px 16px;
+        text-align: center;
+        border: 1px dashed rgba(249, 168, 212, 0.5);
+        border-radius: 16px;
+        background: rgba(236, 72, 153, 0.07);
+    }
+    .mmqr-local small { display: block; margin-bottom: 10px; color: var(--muted); font-size: 12px; }
 
     .mmqr-secure {
         margin-top: 8px;
@@ -499,6 +509,21 @@
             <span id="payment-status">Waiting for payment confirmation...</span>
         </div>
 
+        {{--
+            LOCAL ONLY: simulates a successful MMQR payment.
+            This is a POST form to checkout.complete (a plain link only opens the
+            success page and never marks the order paid or creates attendees).
+            It is not rendered unless APP_ENV=local.
+        --}}
+        @if(app()->environment('local'))
+            <form method="POST" action="{{ route('checkout.complete', $order) }}" class="mmqr-local" id="local-complete-form">
+                @csrf
+                <small>Local testing only. The bank is not contacted.</small>
+                <button type="submit" class="mmqr-btn" id="local-complete-btn" style="min-width:200px;">
+                    Done (Local test only)
+                </button>
+            </form>
+        @endif
 
         {{-- EXPIRED MESSAGE --}}
         <div id="expired-message" class="mmqr-expired" hidden style="margin-bottom:18px;">
@@ -589,6 +614,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const expiredOverlay = document.getElementById('qr-expired-overlay');
     const expiredMessage = document.getElementById('expired-message');
 
+    // Local test form: stop the timer and polling when it is submitted,
+    // and block double-clicks so the order is only completed once.
+    const localForm = document.getElementById('local-complete-form');
+    const localBtn = document.getElementById('local-complete-btn');
 
     let finished = false;
     let inFlight = false;
@@ -602,6 +631,17 @@ document.addEventListener('DOMContentLoaded', function () {
     function stopTimers() {
         clearInterval(countdownInterval);
         clearInterval(pollingInterval);
+    }
+
+    if (localForm) {
+        localForm.addEventListener('submit', function () {
+            finished = true;
+            stopTimers();
+            if (localBtn) {
+                localBtn.disabled = true;
+                localBtn.textContent = 'Completing...';
+            }
+        });
     }
 
     // PAYMENT SUCCESS

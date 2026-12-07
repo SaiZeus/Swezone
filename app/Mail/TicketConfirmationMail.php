@@ -3,13 +3,13 @@
 namespace App\Mail;
 
 use App\Models\Attendee;
+use App\Services\TicketPdfService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class TicketConfirmationMail extends Mailable implements ShouldQueue
 {
@@ -31,145 +31,19 @@ class TicketConfirmationMail extends Mailable implements ShouldQueue
         $category = $attendee->ticketCategory;
         $event = $category->event;
 
-        if (empty($attendee->verification_token)) {
-            $attendee->verification_token = Str::random(64);
-            $attendee->save();
-        }
-
         $formattedTicketRef = $attendee->ticket_code;
 
         /*
-         * Load the saved Ticket Design Studio configuration.
+         * Build the ticket PDF with the same service used by the admin
+         * "Ticket" download, so both always match the saved ticket design.
          */
-        $design = $category->ticket_design ?? [];
-        $design = is_array($design) ? $design : [];
+        $pdf = app(TicketPdfService::class)->make($attendee);
 
-        $elements = is_array($design['elements'] ?? null)
-            ? $design['elements']
-            : [];
-
-        /*
-         * Load the saved background from Laravel's public storage disk.
-         * Supports normal public-disk paths and existing HTTP(S) URLs.
-         */
-        $ticketBgBase64 = null;
-        $background = $design['background'] ?? null;
-
-        if (is_string($background) && $background !== '') {
-            try {
-                if (preg_match('~^https?://~i', $background)) {
-                    $imageData = @file_get_contents(
-                        $background,
-                        false,
-                        stream_context_create([
-                            'http' => [
-                                'timeout' => 5,
-                            ],
-                        ])
-                    );
-
-                    $mime = null;
-                } else {
-                    $backgroundPath = ltrim($background, '/');
-
-                    // Handle paths stored as "storage/..."
-                    if (str_starts_with($backgroundPath, 'storage/')) {
-                        $backgroundPath = substr($backgroundPath, strlen('storage/'));
-                    }
-
-                    if (Storage::disk('public')->exists($backgroundPath)) {
-                        $imageData = Storage::disk('public')->get($backgroundPath);
-                    } else {
-                        $imageData = null;
-                    }
-
-                    $mime = null;
-                }
-
-                if (!empty($imageData)) {
-                    if (!empty($mime)) {
-                        $imageMime = $mime;
-                    } else {
-                        $imageMime = null;
-
-                        if (function_exists('finfo_open')) {
-                            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-
-                            if ($finfo) {
-                                $imageMime = finfo_buffer($finfo, $imageData);
-                                finfo_close($finfo);
-                            }
-                        }
-
-                        $imageMime = $imageMime ?: 'image/jpeg';
-
-                        // DomPDF supports common raster formats.
-                        if (!in_array($imageMime, [
-                            'image/jpeg',
-                            'image/png',
-                            'image/gif',
-                            'image/webp',
-                        ], true)) {
-                            $imageMime = 'image/jpeg';
-                        }
-                    }
-
-                    $ticketBgBase64 = 'data:' . $imageMime
-                        . ';base64,' . base64_encode($imageData);
-                }
-            } catch (\Throwable $e) {
-                logger()->warning('Could not load ticket design background.', [
-                    'category_id' => $category->id,
-                    'background' => $background,
-                    'error' => $e->getMessage(),
-                ]);
-            }
-        }
-
-        /*
-         * Generate the verification QR code.
-         */
-        $verificationUrl = route('ticket.verify', [
-            'token' => $attendee->verification_token,
-        ]);
-
-        $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=310x310&data='
-            . urlencode($verificationUrl);
-
-        $context = stream_context_create([
-            'http' => [
-                'timeout' => 5,
-            ],
-        ]);
-
-        $qrImageData = @file_get_contents(
-            $qrApiUrl,
-            false,
-            $context
-        );
-
-        $qrBase64 = $qrImageData
-            ? 'data:image/png;base64,' . base64_encode($qrImageData)
-            : null;
-
-        /*
-         * Pass the same saved design and background into the PDF Blade.
-         */
         $data = [
             'attendee' => $attendee,
             'event' => $event,
             'formattedTicketRef' => $formattedTicketRef,
-            'ticketDesign' => $design,
-            'ticketBgBase64' => $ticketBgBase64,
-            'qrBase64' => $qrBase64,
         ];
-
-        $pdf = Pdf::setOptions([
-            'isHtml5ParserEnabled' => true,
-            'isRemoteEnabled' => true,
-            'defaultFont' => 'sans-serif',
-            'isFontSubsettingEnabled' => true,
-        ])->loadView('emails.ticket_pdf', $data);
 
         $mail = $this
             ->subject('Congratulations! Your Event Ticket - ' . $event->title)
