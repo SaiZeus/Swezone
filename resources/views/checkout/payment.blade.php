@@ -495,6 +495,15 @@
             <span id="payment-status">Waiting for payment confirmation...</span>
         </div>
 
+        {{-- TEST ONLY: Open the payment success page without confirming payment --}}
+        <div class="text-center mb-4">
+            <a href="{{ route('checkout.success', $order) }}"
+               class="mmqr-btn"
+               style="min-width:180px; text-align:center;">
+                Done (Test Only)
+            </a>
+        </div>
+
         {{-- EXPIRED MESSAGE --}}
         <div id="expired-message" class="mmqr-expired" hidden style="margin-bottom:18px;">
             <strong>Payment Session Expired</strong>
