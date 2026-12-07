@@ -381,12 +381,16 @@
         font-weight: 700;
         color: #fff !important;
         text-decoration: none !important;
+        border: 0;
         border-radius: 999px;
         background: linear-gradient(135deg, var(--purple-deep), var(--pink));
         box-shadow: 0 10px 30px rgba(236, 72, 153, 0.35);
+        cursor: pointer;
         transition: transform .15s ease, box-shadow .15s ease;
     }
     .mmqr-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgba(236, 72, 153, 0.5); }
+    .mmqr-btn:disabled { opacity: .6; cursor: progress; transform: none; }
+
 
     .mmqr-secure {
         margin-top: 8px;
@@ -495,14 +499,6 @@
             <span id="payment-status">Waiting for payment confirmation...</span>
         </div>
 
-        {{-- TEST ONLY: Open the payment success page without confirming payment --}}
-        <div class="text-center mb-4">
-            <a href="{{ route('checkout.success', $order) }}"
-               class="mmqr-btn"
-               style="min-width:180px; text-align:center;">
-                Done (Test Only)
-            </a>
-        </div>
 
         {{-- EXPIRED MESSAGE --}}
         <div id="expired-message" class="mmqr-expired" hidden style="margin-bottom:18px;">
@@ -567,9 +563,6 @@
     </div>
 </section>
 
-@endsection
-
-
 @push('scripts')
 
 <script>
@@ -595,6 +588,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const qrImage = document.getElementById('imgQR');
     const expiredOverlay = document.getElementById('qr-expired-overlay');
     const expiredMessage = document.getElementById('expired-message');
+
 
     let finished = false;
     let inFlight = false;
@@ -798,3 +792,5 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 @endpush
+
+@endsection

@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\AdminManagementController;
 use App\Http\Controllers\TicketVerificationController;
 use App\Models\Attendee;
 use App\Models\PromoCode;
+use App\Models\Event;
 use App\Mail\TicketConfirmationMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,11 @@ Route::get('/events/{event:slug}', [EventController::class, 'show'])->name('even
 Route::match(['get', 'post'], '/events/{event:slug}/waiver', [EventController::class, 'showWaiver'])->name('events.waiver');
 Route::post('/events/{event:slug}/waiver-accept', [EventController::class, 'acceptWaiver'])->name('events.waiver.accept');
 Route::post('/events/{event:slug}/race-guide-accept', [EventController::class, 'acceptRaceGuide'])->name('events.race_guide.accept');
+
+// Fallbacks: refreshing / going Back to a page that was shown by a POST
+Route::get('/events/{event:slug}/waiver-accept', fn (Event $event) => redirect()->route('events.show', $event));
+Route::get('/events/{event:slug}/race-guide-accept', fn (Event $event) => redirect()->route('events.show', $event));
+Route::get('/checkout/process', fn () => redirect()->route('home'));
 
 // Promo Code Verification API Route
 Route::get('/api/check-promo', function (Request $request) {

@@ -2,299 +2,13 @@
 
 @section('title', 'Payment Confirmed - Order ' . $order->order_number)
 
-@push('styles')
+@section('content')
+
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
-@endpush
 
-@section('content')
-
-@php
-    $attendeeTotal = $order->attendees->count();
-@endphp
-
-<div class="suc">
-
-    {{-- HERO --}}
-    <header class="suc-hero">
-        <span class="suc-orb suc-orb--a" aria-hidden="true"></span>
-        <span class="suc-orb suc-orb--b" aria-hidden="true"></span>
-
-        <div class="container">
-            <ol class="suc-steps" aria-label="Registration progress">
-                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Tickets</li>
-                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Participant details</li>
-                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Waiver</li>
-                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Payment</li>
-            </ol>
-
-            <div class="suc-hero__row">
-                <span class="suc-check" aria-hidden="true">
-                    <svg viewBox="0 0 52 52" width="52" height="52">
-                        <path d="M14 27 L23 36 L39 17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </span>
-                <div>
-                    <h1 class="suc-title">Congratulations!</h1>
-                    <p class="suc-lead">
-                        Your payment has been successfully completed.
-                        {{ $attendeeTotal === 1 ? 'Your ticket is' : 'Your tickets are' }} ready to download.
-                    </p>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    {{-- MAIN RECEIPT --}}
-    <main class="suc-main" id="receipt-capture-area">
-        <div class="container">
-            <div class="suc-grid">
-
-                <section class="suc-ticket" aria-label="Swezon payment receipt">
-                    <div class="suc-ticket__top">
-                        {{-- Keep the original Swezon logo --}}
-                        <span class="suc-logo-wrap">
-                            <img src="{{ asset('assets/img/logo/Swezon_Logo1.1V.png') }}" alt="Swezon" class="suc-logo">
-                        </span>
-
-                        <span class="suc-paid">
-                            <i class="fas fa-check" aria-hidden="true"></i>
-                            Payment confirmed
-                        </span>
-
-                        <p class="suc-label">Total paid</p>
-                        <p class="suc-amount">
-                            {{ number_format($order->total_amount, 2) }} <small>MMK</small>
-                        </p>
-
-                        <dl class="suc-rows">
-                            <div>
-                                <dt>Order number</dt>
-                                <dd class="suc-order">
-                                    <span id="order-number-text">#{{ $order->order_number }}</span>
-                                    <button type="button" class="suc-copy" id="copy-order-btn"
-                                            data-copy="{{ $order->order_number }}"
-                                            aria-label="Copy order number">
-                                        <i class="far fa-copy" aria-hidden="true"></i>
-                                    </button>
-                                </dd>
-                            </div>
-                            <div>
-                                <dt>Number of attendees</dt>
-                                <dd>{{ $attendeeTotal }} {{ $attendeeTotal === 1 ? 'Attendee' : 'Attendees' }}</dd>
-                            </div>
-
-                            {{-- Group Buy details, when applicable --}}
-                            @if(method_exists($order, 'isGroupBuy') && $order->isGroupBuy())
-                                <div>
-                                    <dt>Group buy applied</dt>
-                                    <dd>{{ $order->group_buy_name ?: (($order->group_buy_quantity ?? $attendeeTotal) . '-ticket group') }}</dd>
-                                </div>
-                                <div>
-                                    <dt>Group discount</dt>
-                                    <dd class="suc-discount">- {{ number_format($order->group_buy_discount ?? 0, 2) }} MMK</dd>
-                                </div>
-                            @endif
-                        </dl>
-                    </div>
-
-                    <div class="suc-ticket__perf" aria-hidden="true"></div>
-
-                    <div class="suc-ticket__stub">
-                        <button type="button" id="download-receipt-btn" class="suc-btn suc-btn--primary">
-                            <i class="fas fa-download" aria-hidden="true"></i>
-                            <span>{{ $attendeeTotal > 1 ? 'Download All Tickets (ZIP)' : 'Download Ticket' }}</span>
-                        </button>
-
-                        <p class="suc-error" id="download-error" role="alert" hidden>
-                            We couldn't prepare your ticket. Please try again. If the problem continues, contact the organiser with your order number.
-                        </p>
-
-                        <a href="{{ route('home') }}" class="suc-btn suc-btn--outline">
-                            <i class="fas fa-home" aria-hidden="true"></i>
-                            <span>Return to Home</span>
-                        </a>
-
-                        <p class="suc-note">
-                            Each ticket has its own QR code for check-in. Keep it safe and show it when asked.
-                        </p>
-                    </div>
-                </section>
-
-                <aside class="suc-side">
-                    <section class="suc-card" aria-labelledby="suc-tickets-title">
-                        <h2 class="suc-h" id="suc-tickets-title">
-                            {{ $attendeeTotal === 1 ? 'Your Ticket' : 'Your Tickets' }}
-                        </h2>
-
-                        <ul class="suc-people">
-                            @foreach($order->attendees as $index => $attendee)
-                                <li>
-                                    <span class="suc-people__icon" aria-hidden="true"><i class="fas fa-ticket-alt"></i></span>
-                                    <span class="suc-people__text">
-                                        <span class="suc-people__name">{{ $attendee->full_name }}</span>
-                                        @if(filled($attendee->ticket_code))
-                                            <span class="suc-people__code">{{ $attendee->ticket_code }}</span>
-                                        @endif
-                                    </span>
-
-                                    @if($attendeeTotal > 1)
-                                        <button type="button"
-                                            class="suc-mini"
-                                            data-ticket-index="{{ $index }}"
-                                            aria-label="Download ticket for {{ $attendee->full_name }}">
-                                            <i class="fas fa-download" aria-hidden="true"></i>
-                                            <span>Download</span>
-                                        </button>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                    </section>
-
-                    <section class="suc-card" aria-labelledby="suc-next-title">
-                        <h2 class="suc-h" id="suc-next-title">What to do next</h2>
-                        <ol class="suc-how">
-                            <li><span class="suc-how__n">1</span><span>Download {{ $attendeeTotal === 1 ? 'your ticket' : 'your tickets' }} and save {{ $attendeeTotal === 1 ? 'it' : 'them' }} on your phone.</span></li>
-                            <li><span class="suc-how__n">2</span><span>Bring {{ $attendeeTotal === 1 ? 'it' : 'them' }} to the event, on your phone or printed.</span></li>
-                            <li><span class="suc-how__n">3</span><span>Show the QR code at check-in.</span></li>
-                        </ol>
-                    </section>
-                </aside>
-
-            </div>
-        </div>
-    </main>
-</div>
-
-{{-- Hidden ticket render nodes: use each attendee's saved Ticket Design Studio layout --}}
-<div class="hidden-ticket-container" id="ticket-nodes-wrapper">
-    @foreach($order->attendees as $index => $attendee)
-        @php
-            $attendee->loadMissing('ticketCategory.event');
-
-            $category = $attendee->ticketCategory;
-            $ticketEvent = $category->event ?? $order->event;
-
-            $design = $category->ticket_design ?? [];
-            $design = is_array($design) ? $design : [];
-            $elements = is_array($design['elements'] ?? null) ? $design['elements'] : [];
-
-            $ticketBgBase64 = null;
-            $background = $design['background'] ?? null;
-
-            if (is_string($background) && $background !== '') {
-                try {
-                    if (preg_match('~^https?://~i', $background)) {
-                        $imageData = @file_get_contents($background, false, stream_context_create([
-                            'http' => ['timeout' => 5],
-                        ]));
-                    } else {
-                        $backgroundPath = ltrim($background, '/');
-                        if (str_starts_with($backgroundPath, 'storage/')) {
-                            $backgroundPath = substr($backgroundPath, strlen('storage/'));
-                        }
-
-                        $imageData = \Illuminate\Support\Facades\Storage::disk('public')->exists($backgroundPath)
-                            ? \Illuminate\Support\Facades\Storage::disk('public')->get($backgroundPath)
-                            : null;
-                    }
-
-                    if (!empty($imageData)) {
-                        $mime = 'image/jpeg';
-                        if (function_exists('finfo_open')) {
-                            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-                            if ($finfo) {
-                                $detectedMime = finfo_buffer($finfo, $imageData);
-                                finfo_close($finfo);
-                                if (in_array($detectedMime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) {
-                                    $mime = $detectedMime;
-                                }
-                            }
-                        }
-                        $ticketBgBase64 = 'data:' . $mime . ';base64,' . base64_encode($imageData);
-                    }
-                } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::warning('Could not load ticket background on Swezon success page.', [
-                        'attendee_id' => $attendee->id,
-                        'background' => $background,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-            }
-
-            if (empty($attendee->verification_token)) {
-                $attendee->verification_token = \Illuminate\Support\Str::random(64);
-                $attendee->save();
-            }
-
-            $verificationUrl = route('ticket.verify', ['token' => $attendee->verification_token]);
-            $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=310x310&data=' . urlencode($verificationUrl);
-            $qrContext = stream_context_create(['http' => ['timeout' => 5]]);
-            $qrImageData = @file_get_contents($qrApiUrl, false, $qrContext);
-            $qrBase64 = $qrImageData ? 'data:image/png;base64,' . base64_encode($qrImageData) : null;
-
-            $elementValues = [
-                'attendee_name' => $attendee->full_name ?? '',
-                'phone' => $attendee->phone ?? '',
-                'ticket_number' => $attendee->ticket_code ?? '',
-                'bib_number' => $attendee->bib_number ?? '',
-                'event_name' => $ticketEvent->title ?? '',
-            ];
-        @endphp
-
-        <div class="ticket-wrapper" id="render-ticket-node-{{ $index }}">
-            @if($ticketBgBase64)
-                <img src="{{ $ticketBgBase64 }}" class="ticket-bg" alt="Ticket background">
-            @endif
-
-            @foreach($elements as $element)
-                @php
-                    $type = $element['type'] ?? '';
-                    $x = max(0, min(1600, (float) ($element['x'] ?? 0)));
-                    $y = max(0, min(517, (float) ($element['y'] ?? 0)));
-                    $width = max(1, min(1600, (float) ($element['width'] ?? 100)));
-                    $height = max(1, min(517, (float) ($element['height'] ?? 40)));
-                    $fontSize = max(6, min(120, (float) ($element['fontSize'] ?? 24)));
-                    $rotation = max(-360, min(360, (float) ($element['rotation'] ?? 0)));
-                    $color = $element['color'] ?? '#222222';
-
-                    if (!is_string($color) || !preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
-                        $color = '#222222';
-                    }
-
-                    $elementStyle = sprintf(
-                        'left:%.2fpx;top:%.2fpx;width:%.2fpx;height:%.2fpx;font-size:%.2fpx;color:%s;transform:rotate(%.2fdeg);',
-                        $x, $y, $width, $height, $fontSize, $color, $rotation
-                    );
-
-                    $elementClass = 'ticket-element';
-                    if ($type === 'qr') {
-                        $elementClass .= ' ticket-element-qr';
-                    } elseif ($type === 'ticket_number') {
-                        $elementClass .= ' ticket-number';
-                    }
-                @endphp
-
-                <div class="{{ $elementClass }}" style="{{ $elementStyle }}">
-                    @if($type === 'qr')
-                        @if($qrBase64)
-                            <img src="{{ $qrBase64 }}" alt="Ticket verification QR code">
-                        @endif
-                    @elseif(array_key_exists($type, $elementValues))
-                        <span class="ticket-element-text">{{ $elementValues[$type] }}</span>
-                    @endif
-                </div>
-            @endforeach
-        </div>
-    @endforeach
-</div>
-
-@endsection
-
-@push('styles')
 <style>
 .suc {
     --suc-bg: #0f0720;
@@ -558,17 +272,303 @@
     .suc *, .suc *::before, .suc *::after { animation: none !important; transition: none !important; }
     .suc-check path { stroke-dashoffset: 0; }
 }
-
-/* Ticket Design Studio rendering area (kept white/neutral for PDF capture) */
-.hidden-ticket-container { position:absolute; left:-99999px; top:0; pointer-events:none; }
-.ticket-wrapper { position:relative; width:1600px; height:517px; overflow:hidden; background:#fff; }
-.ticket-bg { position:absolute; inset:0; width:1600px; height:517px; object-fit:fill; }
-.ticket-element { position:absolute; display:flex; align-items:center; justify-content:center; box-sizing:border-box; padding:4px; overflow:hidden; text-align:center; white-space:nowrap; transform-origin:center center; }
-.ticket-element-text { display:block; width:100%; overflow:hidden; white-space:nowrap; line-height:1.2; }
-.ticket-element-qr { padding:0; background:#fff; }
-.ticket-element-qr img { display:block; width:100%; height:100%; object-fit:fill; }
 </style>
-@endpush
+
+@php
+    $attendeeTotal = $order->attendees->count();
+@endphp
+
+<div class="suc">
+
+    {{-- HERO --}}
+    <header class="suc-hero">
+        <span class="suc-orb suc-orb--a" aria-hidden="true"></span>
+        <span class="suc-orb suc-orb--b" aria-hidden="true"></span>
+
+        <div class="container">
+            <ol class="suc-steps" aria-label="Registration progress">
+                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Tickets</li>
+                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Participant details</li>
+                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Waiver</li>
+                <li class="is-done"><span class="suc-steps__n"><i class="fas fa-check"></i></span>Payment</li>
+            </ol>
+
+            <div class="suc-hero__row">
+                <span class="suc-check" aria-hidden="true">
+                    <svg viewBox="0 0 52 52" width="52" height="52">
+                        <path d="M14 27 L23 36 L39 17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+                <div>
+                    <h1 class="suc-title">Congratulations!</h1>
+                    <p class="suc-lead">
+                        Your payment has been successfully completed.
+                        {{ $attendeeTotal === 1 ? 'Your ticket is' : 'Your tickets are' }} ready to download.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    {{-- MAIN RECEIPT --}}
+    <main class="suc-main" id="receipt-capture-area">
+        <div class="container">
+            <div class="suc-grid">
+
+                <section class="suc-ticket" aria-label="Swezon payment receipt">
+                    <div class="suc-ticket__top">
+                        {{-- Keep the original Swezon logo --}}
+                        <span class="suc-logo-wrap">
+                            <img src="{{ asset('assets/img/logo/Swezon_Logo1.1V.png') }}" alt="Swezon" class="suc-logo">
+                        </span>
+
+                        <span class="suc-paid">
+                            <i class="fas fa-check" aria-hidden="true"></i>
+                            Payment confirmed
+                        </span>
+
+                        <p class="suc-label">Total paid</p>
+                        <p class="suc-amount">
+                            {{ number_format($order->total_amount, 2) }} <small>MMK</small>
+                        </p>
+
+                        <dl class="suc-rows">
+                            <div>
+                                <dt>Order number</dt>
+                                <dd class="suc-order">
+                                    <span id="order-number-text">#{{ $order->order_number }}</span>
+                                    <button type="button" class="suc-copy" id="copy-order-btn"
+                                            data-copy="{{ $order->order_number }}"
+                                            aria-label="Copy order number">
+                                        <i class="far fa-copy" aria-hidden="true"></i>
+                                    </button>
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>Number of attendees</dt>
+                                <dd>{{ $attendeeTotal }} {{ $attendeeTotal === 1 ? 'Attendee' : 'Attendees' }}</dd>
+                            </div>
+
+                            {{-- Group Buy details, when applicable --}}
+                            @if(method_exists($order, 'isGroupBuy') && $order->isGroupBuy())
+                                <div>
+                                    <dt>Group buy applied</dt>
+                                    <dd>{{ $order->group_buy_name ?: (($order->group_buy_quantity ?? $attendeeTotal) . '-ticket group') }}</dd>
+                                </div>
+                                <div>
+                                    <dt>Group discount</dt>
+                                    <dd class="suc-discount">- {{ number_format($order->group_buy_discount ?? 0, 2) }} MMK</dd>
+                                </div>
+                            @endif
+                        </dl>
+                    </div>
+
+                    <div class="suc-ticket__perf" aria-hidden="true"></div>
+
+                    <div class="suc-ticket__stub">
+                        <button type="button" id="download-receipt-btn" class="suc-btn suc-btn--primary">
+                            <i class="fas fa-download" aria-hidden="true"></i>
+                            <span>{{ $attendeeTotal > 1 ? 'Download All Tickets (ZIP)' : 'Download Ticket' }}</span>
+                        </button>
+
+                        <p class="suc-error" id="download-error" role="alert" hidden>
+                            We couldn't prepare your ticket. Please try again. If the problem continues, contact the organiser with your order number.
+                        </p>
+
+                        <a href="{{ route('home') }}" class="suc-btn suc-btn--outline">
+                            <i class="fas fa-home" aria-hidden="true"></i>
+                            <span>Return to Home</span>
+                        </a>
+
+                        <p class="suc-note">
+                            Each ticket has its own QR code for check-in. Keep it safe and show it when asked.
+                        </p>
+                    </div>
+                </section>
+
+                <aside class="suc-side">
+                    <section class="suc-card" aria-labelledby="suc-tickets-title">
+                        <h2 class="suc-h" id="suc-tickets-title">
+                            {{ $attendeeTotal === 1 ? 'Your Ticket' : 'Your Tickets' }}
+                        </h2>
+
+                        <ul class="suc-people">
+                            @foreach($order->attendees as $index => $attendee)
+                                <li>
+                                    <span class="suc-people__icon" aria-hidden="true"><i class="fas fa-ticket-alt"></i></span>
+                                    <span class="suc-people__text">
+                                        <span class="suc-people__name">{{ $attendee->full_name }}</span>
+                                        @if(filled($attendee->ticket_code))
+                                            <span class="suc-people__code">{{ $attendee->ticket_code }}</span>
+                                        @endif
+                                    </span>
+
+                                    @if($attendeeTotal > 1)
+                                        <button type="button"
+                                            class="suc-mini"
+                                            data-ticket-index="{{ $index }}"
+                                            aria-label="Download ticket for {{ $attendee->full_name }}">
+                                            <i class="fas fa-download" aria-hidden="true"></i>
+                                            <span>Download</span>
+                                        </button>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+
+                    <section class="suc-card" aria-labelledby="suc-next-title">
+                        <h2 class="suc-h" id="suc-next-title">What to do next</h2>
+                        <ol class="suc-how">
+                            <li><span class="suc-how__n">1</span><span>Download {{ $attendeeTotal === 1 ? 'your ticket' : 'your tickets' }} and save {{ $attendeeTotal === 1 ? 'it' : 'them' }} on your phone.</span></li>
+                            <li><span class="suc-how__n">2</span><span>Bring {{ $attendeeTotal === 1 ? 'it' : 'them' }} to the event, on your phone or printed.</span></li>
+                            <li><span class="suc-how__n">3</span><span>Show the QR code at check-in.</span></li>
+                        </ol>
+                    </section>
+                </aside>
+
+            </div>
+        </div>
+    </main>
+</div>
+
+{{--
+    TICKET RENDER STAGE
+    These nodes are only used to build the PDFs. They are pushed far off-screen
+    with inline !important styles (and the ticket CSS sits right here), so they
+    stay hidden even if the stylesheet stack loads late or a theme rule collides.
+--}}
+<style>
+    #ticket-nodes-wrapper .ticket-wrapper { position:relative; width:1600px; height:517px; overflow:hidden; background:#fff; margin:0; padding:0; }
+    #ticket-nodes-wrapper .ticket-bg { position:absolute; left:0; top:0; width:1600px; height:517px; max-width:none; object-fit:fill; }
+    #ticket-nodes-wrapper .ticket-element { position:absolute; display:flex; align-items:center; justify-content:center; box-sizing:border-box; padding:4px; overflow:hidden; text-align:center; white-space:nowrap; transform-origin:center center; }
+    #ticket-nodes-wrapper .ticket-element-text { display:block; width:100%; overflow:hidden; white-space:nowrap; line-height:1.2; }
+    #ticket-nodes-wrapper .ticket-element-qr { padding:0; background:#fff; }
+    #ticket-nodes-wrapper .ticket-element-qr img { display:block; width:100%; height:100%; max-width:none; object-fit:fill; }
+</style>
+
+<div class="hidden-ticket-container" id="ticket-nodes-wrapper" aria-hidden="true"
+     style="position:absolute !important; left:-99999px !important; top:0 !important; width:1600px !important; pointer-events:none !important; z-index:-1 !important;">
+    @foreach($order->attendees as $index => $attendee)
+        @php
+            $attendee->loadMissing('ticketCategory.event');
+
+            $category = $attendee->ticketCategory;
+            $ticketEvent = $category->event ?? $order->event;
+
+            $design = $category->ticket_design ?? [];
+            $design = is_array($design) ? $design : [];
+            $elements = is_array($design['elements'] ?? null) ? $design['elements'] : [];
+
+            $ticketBgBase64 = null;
+            $background = $design['background'] ?? null;
+
+            if (is_string($background) && $background !== '') {
+                try {
+                    if (preg_match('~^https?://~i', $background)) {
+                        $imageData = @file_get_contents($background, false, stream_context_create([
+                            'http' => ['timeout' => 5],
+                        ]));
+                    } else {
+                        $backgroundPath = ltrim($background, '/');
+                        if (str_starts_with($backgroundPath, 'storage/')) {
+                            $backgroundPath = substr($backgroundPath, strlen('storage/'));
+                        }
+
+                        $imageData = \Illuminate\Support\Facades\Storage::disk('public')->exists($backgroundPath)
+                            ? \Illuminate\Support\Facades\Storage::disk('public')->get($backgroundPath)
+                            : null;
+                    }
+
+                    if (!empty($imageData)) {
+                        $mime = 'image/jpeg';
+                        if (function_exists('finfo_open')) {
+                            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                            if ($finfo) {
+                                $detectedMime = finfo_buffer($finfo, $imageData);
+                                finfo_close($finfo);
+                                if (in_array($detectedMime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) {
+                                    $mime = $detectedMime;
+                                }
+                            }
+                        }
+                        $ticketBgBase64 = 'data:' . $mime . ';base64,' . base64_encode($imageData);
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Could not load ticket background on Swezon success page.', [
+                        'attendee_id' => $attendee->id,
+                        'background' => $background,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            if (empty($attendee->verification_token)) {
+                $attendee->verification_token = \Illuminate\Support\Str::random(64);
+                $attendee->save();
+            }
+
+            $verificationUrl = route('ticket.verify', ['token' => $attendee->verification_token]);
+            $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=310x310&data=' . urlencode($verificationUrl);
+            $qrContext = stream_context_create(['http' => ['timeout' => 5]]);
+            $qrImageData = @file_get_contents($qrApiUrl, false, $qrContext);
+            $qrBase64 = $qrImageData ? 'data:image/png;base64,' . base64_encode($qrImageData) : null;
+
+            $elementValues = [
+                'attendee_name' => $attendee->full_name ?? '',
+                'phone' => $attendee->phone ?? '',
+                'ticket_number' => $attendee->ticket_code ?? '',
+                'bib_number' => $attendee->bib_number ?? '',
+                'event_name' => $ticketEvent->title ?? '',
+            ];
+        @endphp
+
+        <div class="ticket-wrapper" id="render-ticket-node-{{ $index }}">
+            @if($ticketBgBase64)
+                <img src="{{ $ticketBgBase64 }}" class="ticket-bg" alt="">
+            @endif
+
+            @foreach($elements as $element)
+                @php
+                    $type = $element['type'] ?? '';
+                    $x = max(0, min(1600, (float) ($element['x'] ?? 0)));
+                    $y = max(0, min(517, (float) ($element['y'] ?? 0)));
+                    $width = max(1, min(1600, (float) ($element['width'] ?? 100)));
+                    $height = max(1, min(517, (float) ($element['height'] ?? 40)));
+                    $fontSize = max(6, min(120, (float) ($element['fontSize'] ?? 24)));
+                    $rotation = max(-360, min(360, (float) ($element['rotation'] ?? 0)));
+                    $color = $element['color'] ?? '#222222';
+
+                    if (!is_string($color) || !preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
+                        $color = '#222222';
+                    }
+
+                    $elementStyle = sprintf(
+                        'left:%.2fpx;top:%.2fpx;width:%.2fpx;height:%.2fpx;font-size:%.2fpx;color:%s;transform:rotate(%.2fdeg);',
+                        $x, $y, $width, $height, $fontSize, $color, $rotation
+                    );
+
+                    $elementClass = 'ticket-element';
+                    if ($type === 'qr') {
+                        $elementClass .= ' ticket-element-qr';
+                    } elseif ($type === 'ticket_number') {
+                        $elementClass .= ' ticket-number';
+                    }
+                @endphp
+
+                <div class="{{ $elementClass }}" style="{{ $elementStyle }}">
+                    @if($type === 'qr')
+                        @if($qrBase64)
+                            <img src="{{ $qrBase64 }}" alt="">
+                        @endif
+                    @elseif(array_key_exists($type, $elementValues))
+                        <span class="ticket-element-text">{{ $elementValues[$type] }}</span>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endforeach
+</div>
 
 @push('scripts')
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -577,6 +577,17 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
+    // Safety net: keep the ticket render stage off-screen whatever the theme does.
+    const stage = document.getElementById('ticket-nodes-wrapper');
+    if (stage) {
+        stage.style.setProperty('position', 'absolute', 'important');
+        stage.style.setProperty('left', '-99999px', 'important');
+        stage.style.setProperty('top', '0', 'important');
+        stage.style.setProperty('pointer-events', 'none', 'important');
+        stage.style.setProperty('z-index', '-1', 'important');
+        stage.setAttribute('aria-hidden', 'true');
+    }
 
     // Copy order number
     const copyBtn = document.getElementById('copy-order-btn');
@@ -766,3 +777,5 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
+
+@endsection
